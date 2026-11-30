@@ -1,10 +1,11 @@
 ; SPDX-License-Identifier: GPL-2.0-only
 ; hdr16.asm - proof of concept: 16-bit device header + strategy stub that far-calls into a 32-bit object.
+; Build switches (see build.sh): COMS = COM1 progress characters, MSG = DevHelp SaveMessage, CMP = compare the value
+; returned by the 32-bit side, TABLES = message tables and strings in the data object, PAD = padding in the data object.
         bits 16
 
-; NOCOM: no COM1 characters; QUIET: no DevHelp SaveMessage (bisecting a boot hang)
 %macro COM 0
-%ifndef NOCOM
+%ifdef COMS
         call    com_putc
 %endif
 %endmacro
@@ -31,13 +32,18 @@ rt_head:
 segment _DATA
 global _rt_devhelp
 _rt_devhelp:    dd 0
-; message tables for DevHelp SaveMessage (id 1178 = "replacement string": the text is shown at the end of driver loading)
+%ifdef TABLES
+; message tables for DevHelp SaveMessage (id 1178 = "replacement string")
 msg_ok:         dw 1178, 1
                 dw str_ok, seg str_ok
 msg_bad:        dw 1178, 1
                 dw str_bad, seg str_bad
 str_ok:         db 'POC32: the 32-bit code ran and returned 3232h.', 0
 str_bad:        db 'POC32: the far call came back, but not with 3232h in AX.', 0
+%endif
+%ifdef PAD
+                times 120 db 0
+%endif
 farptr32:       dd core_far                     ; 32-bit offset ...
                 dw seg core_far                 ; ... and the selector of the 32-bit object
 
@@ -46,8 +52,10 @@ global strat_entry
 strat_entry:
         cmp     byte [es:bx+2], 0               ; command 0 = INIT
         jne     .done
+%ifdef COMS
         mov     al, 'A'                         ; COM1 progress: A = strategy stub, INIT reached
-        COM
+        call    com_putc
+%endif
         mov     ax, [es:bx+14]                  ; INIT packet: DevHelp entry (offset, segment) at +14
         mov     [_rt_devhelp], ax
         mov     ax, [es:bx+16]
@@ -57,18 +65,28 @@ strat_entry:
         o32 call far [farptr32]                 ; 16:32 far call (m16:32) into the 32-bit core
         pop     bx
         pop     es
+%ifdef CMP
         mov     cx, ax                          ; the 32-bit shim returns 3232h in EAX
+%ifdef COMS
         mov     al, 'B'                         ; B = the far call came back
-        COM
+        call    com_putc
+%endif
+%ifdef TABLES
         mov     si, msg_ok
+%endif
         mov     al, 'K'                         ; K = ... with 3232h
         cmp     cx, 0x3232
         je      .say
+%ifdef TABLES
         mov     si, msg_bad
+%endif
         mov     al, 'X'                         ; X = ... with another value
 .say:
-        COM
-%ifndef QUIET
+%ifdef COMS
+        call    com_putc
+%endif
+%endif
+%ifdef MSG
         push    es                              ; DevHelp may change any register: keep what we still need
         push    ds
         push    bx
@@ -89,9 +107,7 @@ strat_entry:
         mov     word [es:bx+3], 0x0100          ; status: done
         retf
 
-segment _TEXT
-text_end:
-
+%ifdef COMS
 ; AL = character to COM1 (3F8h); waits a bounded time for the transmitter; preserves all registers
 com_putc:
         push    ax
@@ -111,6 +127,9 @@ com_putc:
         pop     cx
         pop     ax
         ret
+%endif
+
+text_end:
 
 segment RTEND
 rt_data_end:

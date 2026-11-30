@@ -10,13 +10,15 @@ global core_far
 core_far:
         pushad
         movzx   esp, sp                         ; the kernel's stack is 16-bit: clear the upper half before using ESP
-%ifndef NOCOM
+%ifdef COMS
         mov     al, '3'                         ; COM1 progress: 3 = the 32-bit code is running
         call    com32
 %endif
         call    beep32
         popad
+%ifdef RETVAL
         mov     eax, 0x3232                     ; tell the 16-bit side that we ran
+%endif
         retf                                    ; pops EIP and CS (32-bit far return)
 
 com32:                                          ; AL = character to COM1 (bounded wait), preserves registers

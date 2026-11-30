@@ -1,19 +1,22 @@
 #!/bin/sh
-# Needs nasm and Open Watcom's wlink on the PATH. Builds four variants to bisect a boot hang:
-#   POC32A.SYS  no COM1 characters, no boot message (only the far call, the returned value and the beep)
-#   POC32B.SYS  COM1 characters only
-#   POC32C.SYS  boot message only
-#   POC32.SYS   both
+# Needs nasm and Open Watcom's wlink on the PATH. Builds the variants used to bisect a boot hang.
+# Features: COMS (COM1 characters), MSG (boot message), CMP (compare the 32-bit return value), TABLES (message tables),
+#           PAD (padding in the data object), RETVAL (the 32-bit shim returns 3232h).
 set -e
-build() {   # name, nasm flags
+build() {   # output name, nasm flags
   nasm -f obj core32.asm $2 -o core32.obj
   nasm -f obj hdr16.asm $2 -o hdr16.obj
   wlink @poc32.lnk
   [ "$1" = POC32.SYS ] || mv POC32.SYS $1
 }
-build POC32A.SYS "-dNOCOM -dQUIET"
-build POC32B.SYS "-dQUIET"
-build POC32C.SYS "-dNOCOM"
-build POC32.SYS ""
-rm -f *.obj *.map POC32Q.SYS
+build POC32R.SYS ""                                               # the first build's features, rebuilt from this source (POC32V1.SYS is the original binary)
+build POC32D1.SYS "-dRETVAL"                                      # R + the 32-bit side returns 3232h
+build POC32D2.SYS "-dCMP"                                         # R + the 16-bit side compares AX
+build POC32D3.SYS "-dTABLES"                                      # R + message tables in the data object (selector fixups)
+build POC32D4.SYS "-dPAD"                                         # R + 120 bytes of padding in the data object
+build POC32A.SYS  "-dRETVAL -dCMP -dTABLES"                       # the build that hung first
+build POC32B.SYS  "-dRETVAL -dCMP -dTABLES -dCOMS"
+build POC32C.SYS  "-dRETVAL -dCMP -dTABLES -dMSG"
+build POC32.SYS   "-dRETVAL -dCMP -dTABLES -dCOMS -dMSG"
+rm -f *.obj *.map
 ls -l POC32*.SYS

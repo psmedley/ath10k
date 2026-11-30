@@ -36,21 +36,23 @@ then `K` (with 3232h) or `X` (with another value). In VirtualBox, the serial por
 v2 hung the boot with a flashing cursor. A likely cause: after DevHelp SaveMessage the stub used ES (the request packet
 pointer) although DevHelp may change it. v3 saves and restores ES, DS, BX, SI and DI around the call.
 
-## Bisecting the boot hang (v2 and v3 hang with a flashing cursor, the first build booted)
+## Bisecting the boot hang
 
-`POC32V1.SYS` (659 bytes) is the first build, which booted in VirtualBox: use it as the control. The others add one feature each
-to it (the 32-bit shim also returns 3232h and the stub compares it):
+`POC32V1.SYS` (659 bytes) is the first build, which booted in VirtualBox; `POC32A.SYS` (the first build with the return value, the
+comparison and message tables in the data object, but no COM1 characters and no message call) hung with a flashing cursor, and so
+did the later ones. Each file below adds exactly one thing to `POC32R.SYS`, the first build rebuilt from the current source
+(it differs from V1 only by one unused 32-bit routine). Test in this order, one per boot (change the last `DEVICE=` line of
+`CONFIG.SYS`), and stop at the first one that hangs:
 
-| File | Size | COM1 characters | Boot message |
-|---|---|---|---|
-| `POC32V1.SYS` | 659 | no | no (control, booted) |
-| `POC32A.SYS` | 903 | no | no |
-| `POC32B.SYS` | 919 | yes | no |
-| `POC32C.SYS` | 929 | no | yes |
-| `POC32.SYS` | 945 | yes | yes |
-
-Try them in that order, one per boot (change the `DEVICE=` line); the first one that hangs shows which feature does it.
-If even `POC32V1.SYS` hangs now, the hang is not in the driver: boot once without the `DEVICE=` line to check.
+| File | Adds | What it tells |
+|---|---|---|
+| `POC32V1.SYS` | (original, booted) | control |
+| `POC32R.SYS` | nothing | the rebuilt source is still fine |
+| `POC32D1.SYS` | the 32-bit shim returns 3232h in EAX | EAX after the far return |
+| `POC32D2.SYS` | the 16-bit stub compares AX and loads SI/AL/CX | the code after the far call |
+| `POC32D3.SYS` | message tables and strings in the data object (16-bit selector fixups to its own object) | the extra link fixups |
+| `POC32D4.SYS` | 120 bytes of padding in the data object | a larger data object, no fixups |
+| `POC32A.SYS` ... `POC32.SYS` | the combinations that hung | |
 
 ## Boot test (on ArcaOS)
 
