@@ -29,7 +29,11 @@ rt_head:
         dw      0
         db      'POC32$  '
         times 8 db 0
-        dd      0                               ; capabilities
+%ifdef ICOMPL
+        dd      0x10                            ; capabilities: INIT COMPLETE (command 1Fh) supported
+%else
+        dd      0
+%endif
 
 segment _DATA
 global _rt_devhelp
@@ -58,6 +62,14 @@ farptr32:       dd core_far                     ; 32-bit offset ...
 segment _TEXT
 global strat_entry
 strat_entry:
+%ifdef ICOMPL
+        cmp     byte [es:bx+2], 0x1F            ; command 1Fh = INIT COMPLETE: the far call is made here, where a trap shows on screen
+        jne     .notic
+        mov     al, 'I'
+        call    com_putc
+        jmp     .farcall
+.notic:
+%endif
         cmp     byte [es:bx+2], 0               ; command 0 = INIT
         jne     .done
 %ifdef COMS
@@ -68,6 +80,12 @@ strat_entry:
         mov     [_rt_devhelp], ax
         mov     ax, [es:bx+16]
         mov     [_rt_devhelp+2], ax
+%ifdef ICOMPL
+        mov     word [es:bx+14], text_end       ; INIT is only answered here; the far call comes at INIT COMPLETE
+        mov     word [es:bx+16], rt_data_end
+        jmp     .done
+%endif
+.farcall:
 %ifndef NOFAR
         push    es
         push    bx
@@ -113,6 +131,9 @@ strat_entry:
         pop     bx
         pop     ds
         pop     es
+%endif
+%ifdef ICOMPL
+        jmp     .done                           ; INIT COMPLETE has no reply fields to fill in
 %endif
         mov     word [es:bx+14], text_end       ; code end
         mov     word [es:bx+16], rt_data_end    ; data end

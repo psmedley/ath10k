@@ -78,6 +78,13 @@ Test one per boot (the last `DEVICE=` line), stop at the first that does somethi
 All four also write `A`, `3`, `B`, `K` to COM1 (VirtualBox: Serial Ports > Raw File). The message appears near the end of driver
 loading; a quiet boot is not proof that the driver ran.
 
+## Round 4: `POC32N.SYS` (16-bit only) boots, so the container is fine
+
+The failure must be the 32-bit object or the far call into it. At INIT a fault shows as a silent hang, but a trap at INIT COMPLETE
+shows on screen (as it did with the real driver). `POC32I.SYS` (963 bytes, plain wlink output) and `POC32IP.SYS` (patched flags)
+answer INIT without calling the 32-bit code and make the far call when INIT COMPLETE arrives; COM1 shows `I` (INIT COMPLETE
+reached), `3` (32-bit code running), `B`, `K`. A trap screen there gives CS:EIP and the registers of the failing instruction.
+
 ## Controls after `POC32R.SYS` hung
 
 `POC32R.SYS` hung although it differs from `POC32V1.SYS` (which booted) by one unused routine, so it is not certain that the

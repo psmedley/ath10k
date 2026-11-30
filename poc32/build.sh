@@ -21,6 +21,16 @@ build POC32.SYS   "-dRETVAL -dCMP -dTABLES -dCOMS -dMSG"
 # the 16-bit-only control: an LX physical device driver with no 32-bit object and no far call at all
 nasm -f obj -dNOFAR -dTABLES -dMSG -dCOMS hdr16.asm -o hdr16.obj
 wlink @poc32n.lnk
+# the far call at INIT COMPLETE (a trap there is shown on screen): I = plain wlink output, IP = patched flags
+nasm -f obj -dICOMPL -dRETVAL -dCMP -dTABLES -dCOMS core32.asm -o core32.obj 2>/dev/null || nasm -f obj -dRETVAL -dCOMS core32.asm -o core32.obj
+nasm -f obj -dICOMPL -dRETVAL -dCMP -dTABLES -dCOMS hdr16.asm -o hdr16.obj
+wlink @poc32.lnk
+mv POC32.SYS POC32I.SYS
+python3 lxpatch.py POC32I.SYS POC32IP.SYS
+# (POC32.SYS above was moved: rebuild the full INIT-time one)
+nasm -f obj -dRETVAL -dCMP -dTABLES -dCOMS -dMSG core32.asm -o core32.obj
+nasm -f obj -dRETVAL -dCMP -dTABLES -dCOMS -dMSG hdr16.asm -o hdr16.obj
+wlink @poc32.lnk
 # patched copies that match a known-good LX driver (see lxpatch.py): P = module/object flags, S = P without the DOS stub
 for n in N ""; do
   python3 lxpatch.py POC32$n.SYS POC32${n}P.SYS
