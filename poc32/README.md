@@ -1,0 +1,22 @@
+# poc32 - proof of concept: a mixed 16-bit / 32-bit device driver
+
+A throwaway experiment, **not part of the driver build**. It answers one question: can a physical device driver be built
+here (Open Watcom `wlink` + NASM, no IBM DDK) as an LX module whose 16-bit device header and strategy stub far-call into a
+32-bit flat code object?
+
+* `hdr16.asm` - 16-bit device header (`POC32$`), a strategy stub that handles INIT and does `o32 call far [farptr32]` (a
+  16:32 far call) into the 32-bit object.
+* `core32.asm` - the 32-bit object: a far-callable shim (clears the upper half of ESP, which the kernel's 16-bit stack does not
+  guarantee), then flat code that beeps once through the PC speaker, then `retf`.
+* `poc32.lnk` - `format os2 lx phys`.
+* `build.sh` - assembles and links (`nasm`, `wlink` on the PATH).
+
+What the link produces (checked here with a small LX parser, not on OS/2): three objects, a 16-bit data object (device header
+first), a 16-bit code object, and a 32-bit (`BIG`) code object; the data object holds a 16:32 pointer with a fixup to the
+32-bit object.
+
+## Boot test (on ArcaOS)
+
+Copy `POC32.SYS` to `C:\` and add `DEVICE=C:\POC32.SYS` at the **end** of `CONFIG.SYS`. Expected: one beep of about a
+second while booting, and the boot continues normally. Please report one of: the beep (success), a loader error message
+(its text), a trap screen (photo), or a silent hang. Remove the line again afterwards.
