@@ -1,4 +1,4 @@
 format os2 lx phys
 name POC32N.SYS
-option quiet,map=POC32N.map,verbose,caseexact,nodefaultlibs
+option quiet,map=POC32N.map,verbose,caseexact,nodefaultlibs,internalrelocs
 file hdr16.obj

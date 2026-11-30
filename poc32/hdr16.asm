@@ -40,7 +40,11 @@ msg_ok:         dw 1178, 1
                 dw str_ok, seg str_ok
 msg_bad:        dw 1178, 1
                 dw str_bad, seg str_bad
+%ifdef NOFAR
+str_ok:         db 'POC32N: loaded, INIT ran (16-bit only, no far call).', 0
+%else
 str_ok:         db 'POC32: the 32-bit code ran and returned 3232h.', 0
+%endif
 str_bad:        db 'POC32: the far call came back, but not with 3232h in AX.', 0
 %endif
 %ifdef PAD
@@ -91,6 +95,9 @@ strat_entry:
 %ifdef COMS
         call    com_putc
 %endif
+%endif
+%ifdef NOFAR
+        mov     si, msg_ok
 %endif
 %ifdef MSG
         push    es                              ; DevHelp may change any register: keep what we still need

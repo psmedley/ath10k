@@ -19,7 +19,12 @@ build POC32B.SYS  "-dRETVAL -dCMP -dTABLES -dCOMS"
 build POC32C.SYS  "-dRETVAL -dCMP -dTABLES -dMSG"
 build POC32.SYS   "-dRETVAL -dCMP -dTABLES -dCOMS -dMSG"
 # the 16-bit-only control: an LX physical device driver with no 32-bit object and no far call at all
-nasm -f obj -dNOFAR hdr16.asm -o hdr16.obj
+nasm -f obj -dNOFAR -dTABLES -dMSG -dCOMS hdr16.asm -o hdr16.obj
 wlink @poc32n.lnk
+# patched copies that match a known-good LX driver (see lxpatch.py): P = module/object flags, S = P without the DOS stub
+for n in N ""; do
+  python3 lxpatch.py POC32$n.SYS POC32${n}P.SYS
+  python3 lxpatch.py POC32$n.SYS POC32${n}S.SYS --strip-stub
+done
 rm -f *.obj *.map
 ls -l POC32*.SYS

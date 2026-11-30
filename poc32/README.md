@@ -54,6 +54,30 @@ did the later ones. Each file below adds exactly one thing to `POC32R.SYS`, the 
 | `POC32D4.SYS` | 120 bytes of padding in the data object | a larger data object, no fixups |
 | `POC32A.SYS` ... `POC32.SYS` | the combinations that hung | |
 
+## Round 3: what a known-good driver (uniaud32.sys) looks like
+
+Every build so far hung the boot, even the very first one, so the module itself is suspect. `uniaud32.sys` (LX, 16-bit header and
+code plus 32-bit code and data, imports `DOSCALLS` and `KEE`) differs from wlink's output in:
+
+| | uniaud32.sys | wlink output |
+|---|---|---|
+| module flags | `0x20200` | `0x20010` (bit `0x10` = "no internal fixups": the loader may then skip the fixups inside the module, leaving the selector of my 16:32 pointer zero) |
+| data objects | `SHARED` set | not set |
+| DOS stub | none ("LX" at offset 0) | `MZ` stub, LX header at 0x90 |
+
+`lxpatch.py` rewrites wlink's output to match (flags `0x20200`, `SHARED` on the data objects, optionally the stub removed).
+Test one per boot (the last `DEVICE=` line), stop at the first that does something unexpected:
+
+| File | Size | What |
+|---|---|---|
+| `POC32NP.SYS` | 762 | 16-bit only, patched flags, DOS stub kept. Expect the boot message `POC32N: loaded, INIT ran ...` |
+| `POC32NS.SYS` | 618 | the same without the DOS stub |
+| `POC32P.SYS` | 945 | with the 32-bit object (far call, beep, returned 3232h), patched flags, stub kept; message `POC32: the 32-bit code ran ...` |
+| `POC32S.SYS` | 801 | the same without the stub |
+
+All four also write `A`, `3`, `B`, `K` to COM1 (VirtualBox: Serial Ports > Raw File). The message appears near the end of driver
+loading; a quiet boot is not proof that the driver ran.
+
 ## Controls after `POC32R.SYS` hung
 
 `POC32R.SYS` hung although it differs from `POC32V1.SYS` (which booted) by one unused routine, so it is not certain that the
