@@ -24,6 +24,13 @@ rt_head:
 segment _DATA
 global _rt_devhelp
 _rt_devhelp:    dd 0
+; message tables for DevHelp SaveMessage (id 1178 = "replacement string": the text is shown at the end of driver loading)
+msg_ok:         dw 1178, 1
+                dw str_ok, seg str_ok
+msg_bad:        dw 1178, 1
+                dw str_bad, seg str_bad
+str_ok:         db 'POC32: the 32-bit code ran and returned 3232h.', 0
+str_bad:        db 'POC32: the far call came back, but not with 3232h in AX.', 0
 farptr32:       dd core_far                     ; 32-bit offset ...
                 dw seg core_far                 ; ... and the selector of the 32-bit object
 
@@ -41,6 +48,16 @@ strat_entry:
         o32 call far [farptr32]                 ; 16:32 far call (m16:32) into the 32-bit core
         pop     bx
         pop     es
+        mov     si, msg_ok
+        cmp     ax, 0x3232                      ; the 32-bit shim returns 3232h in EAX
+        je      .say
+        mov     si, msg_bad
+.say:
+        push    bx
+        xor     bx, bx
+        mov     dl, 0x3D                        ; DevHelp SaveMessage (DS:SI = message table)
+        call    far [_rt_devhelp]
+        pop     bx
         mov     word [es:bx+14], text_end       ; code end
         mov     word [es:bx+16], rt_data_end    ; data end
 .done:

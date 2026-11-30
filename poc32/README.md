@@ -15,6 +15,16 @@ What the link produces (checked here with a small LX parser, not on OS/2): three
 first), a 16-bit code object, and a 32-bit (`BIG`) code object; the data object holds a 16:32 pointer with a fixup to the
 32-bit object.
 
+## Version 2: a result that does not depend on sound
+
+The first build only beeped, which a virtual machine does not play. The 32-bit shim now returns `3232h` in EAX, and the 16-bit
+stub shows one of two boot messages with DevHelp SaveMessage:
+
+* `POC32: the 32-bit code ran and returned 3232h.` - the loader accepted the module, the strategy stub ran, the 16:32 far call
+  reached the 32-bit object and came back.
+* `POC32: the far call came back, but not with 3232h in AX.` - it came back, but something is off.
+* no message and a normal boot - the driver was not loaded or INIT did not run (check for a loader message on screen).
+
 ## Boot test (on ArcaOS)
 
 Copy `POC32.SYS` to `C:\` and add `DEVICE=C:\POC32.SYS` at the **end** of `CONFIG.SYS`. Expected: one beep of about a
