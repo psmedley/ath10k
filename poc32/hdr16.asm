@@ -2,6 +2,13 @@
 ; hdr16.asm - proof of concept: 16-bit device header + strategy stub that far-calls into a 32-bit object.
         bits 16
 
+; NOCOM: no COM1 characters; QUIET: no DevHelp SaveMessage (bisecting a boot hang)
+%macro COM 0
+%ifndef NOCOM
+        call    com_putc
+%endif
+%endmacro
+
 segment HEADER  class=HEADER   align=2 public use16
 segment _DATA   class=DATA     align=2 public use16
 segment RTEND   class=ENDDATA  align=2 public use16
@@ -40,7 +47,7 @@ strat_entry:
         cmp     byte [es:bx+2], 0               ; command 0 = INIT
         jne     .done
         mov     al, 'A'                         ; COM1 progress: A = strategy stub, INIT reached
-        call    com_putc
+        COM
         mov     ax, [es:bx+14]                  ; INIT packet: DevHelp entry (offset, segment) at +14
         mov     [_rt_devhelp], ax
         mov     ax, [es:bx+16]
@@ -52,7 +59,7 @@ strat_entry:
         pop     es
         mov     cx, ax                          ; the 32-bit shim returns 3232h in EAX
         mov     al, 'B'                         ; B = the far call came back
-        call    com_putc
+        COM
         mov     si, msg_ok
         mov     al, 'K'                         ; K = ... with 3232h
         cmp     cx, 0x3232
@@ -60,7 +67,7 @@ strat_entry:
         mov     si, msg_bad
         mov     al, 'X'                         ; X = ... with another value
 .say:
-        call    com_putc
+        COM
 %ifndef QUIET
         push    es                              ; DevHelp may change any register: keep what we still need
         push    ds

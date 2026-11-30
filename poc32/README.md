@@ -36,6 +36,22 @@ then `K` (with 3232h) or `X` (with another value). In VirtualBox, the serial por
 v2 hung the boot with a flashing cursor. A likely cause: after DevHelp SaveMessage the stub used ES (the request packet
 pointer) although DevHelp may change it. v3 saves and restores ES, DS, BX, SI and DI around the call.
 
+## Bisecting the boot hang (v2 and v3 hang with a flashing cursor, the first build booted)
+
+`POC32V1.SYS` (659 bytes) is the first build, which booted in VirtualBox: use it as the control. The others add one feature each
+to it (the 32-bit shim also returns 3232h and the stub compares it):
+
+| File | Size | COM1 characters | Boot message |
+|---|---|---|---|
+| `POC32V1.SYS` | 659 | no | no (control, booted) |
+| `POC32A.SYS` | 903 | no | no |
+| `POC32B.SYS` | 919 | yes | no |
+| `POC32C.SYS` | 929 | no | yes |
+| `POC32.SYS` | 945 | yes | yes |
+
+Try them in that order, one per boot (change the `DEVICE=` line); the first one that hangs shows which feature does it.
+If even `POC32V1.SYS` hangs now, the hang is not in the driver: boot once without the `DEVICE=` line to check.
+
 ## Boot test (on ArcaOS)
 
 Copy `POC32.SYS` to `C:\` and add `DEVICE=C:\POC32.SYS` at the **end** of `CONFIG.SYS`. Expected: one beep of about a
