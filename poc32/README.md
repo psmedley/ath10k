@@ -78,6 +78,24 @@ Test one per boot (the last `DEVICE=` line), stop at the first that does somethi
 All four also write `A`, `3`, `B`, `K` to COM1 (VirtualBox: Serial Ports > Raw File). The message appears near the end of driver
 loading; a quiet boot is not proof that the driver ran.
 
+## Round 6: what the uniaud32 project says about building a PDD (result so far: v5 also hangs, no text)
+
+`POC32W.SYS` and `POC32WP.SYS` (v5, below) both hung with a flashing cursor and no text. From uniaud32's own build files
+(netlabsorg/uniaud32, `howtobuild.txt`, `drv32/Makefile`, `tools/header.mif`):
+
+* The driver is linked with **IBM's `ilink /PDD`** (`/packcode /packdata`), and `howtobuild.txt` says of Open Watcom's `wlink`:
+  "Possible, you can try wlink, but I never did that." So the wlink route used here is unproven for a mixed PDD.
+* The optional wlink branch in their Makefile is `system os2v2 physdevice option int, dosseg, map, eliminate, mang` with
+  `option alignment=16` and segment classes/groups from `segments.inc` (`DATA16`, `CODE16`, `FIRSTCODE32`, `CODE32`, `DGROUP`,
+  `CGROUP`). `poc32w2.lnk` links v5 that way: the module flags are still `0x20010` (a good driver has `0x20200`) and the DOS stub is
+  still there, so `lxpatch.py` stays necessary, and nothing proves the kernel accepts the result.
+* Kernel imports come from the module named `KEE` (`impkee.def`: `KernAllocSpinLock @10` ... `KernThunkStackTo16 @40`) and from
+  `DOSCALLS` (`impdos.def`: `DOSOPEN @70`, `DOSREAD @137`, `_DOSWRITE @138`, `DOSBEEP @50`).
+* uniaud32 keeps one text buffer in the 16-bit data segment and prints it with DosWrite when INIT is done or has failed.
+
+Next step, if this is continued: build on OS/2 with the real toolchain (ilink) using uniaud32's `startup.asm` / `Makefile` as the
+skeleton, instead of more blind wlink variants from Linux.
+
 ## Round 5: following uniaud32's startup.asm (v5)
 
 `hdr16w.asm` / `core32w.asm` (build: `nasm -f obj` both, then `wlink @poc32w.lnk`; `build.sh` does not build these) follow the pattern of

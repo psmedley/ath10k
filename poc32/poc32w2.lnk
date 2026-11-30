@@ -1,0 +1,7 @@
+system os2v2 physdevice
+option quiet,int,dosseg,map=POC32W2.map,eliminate,mang,caseexact,nodefaultlibs
+option alignment=16
+name POC32W2.SYS
+import DOSWRITE DOSCALLS.138
+file hdr16w.obj
+file core32w.obj
