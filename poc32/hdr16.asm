@@ -16,7 +16,9 @@ segment RTEND   class=ENDDATA  align=2 public use16
 segment _TEXT   class=CODE     align=2 public use16
 group DGROUP HEADER _DATA RTEND
 
+%ifndef NOFAR
 extern core_far                                 ; 32-bit object: far-callable entry (retf)
+%endif
 
 segment HEADER
 global rt_head
@@ -44,8 +46,10 @@ str_bad:        db 'POC32: the far call came back, but not with 3232h in AX.', 0
 %ifdef PAD
                 times 120 db 0
 %endif
+%ifndef NOFAR
 farptr32:       dd core_far                     ; 32-bit offset ...
                 dw seg core_far                 ; ... and the selector of the 32-bit object
+%endif
 
 segment _TEXT
 global strat_entry
@@ -60,11 +64,13 @@ strat_entry:
         mov     [_rt_devhelp], ax
         mov     ax, [es:bx+16]
         mov     [_rt_devhelp+2], ax
+%ifndef NOFAR
         push    es
         push    bx
         o32 call far [farptr32]                 ; 16:32 far call (m16:32) into the 32-bit core
         pop     bx
         pop     es
+%endif
 %ifdef CMP
         mov     cx, ax                          ; the 32-bit shim returns 3232h in EAX
 %ifdef COMS

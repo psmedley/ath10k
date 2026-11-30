@@ -54,6 +54,16 @@ did the later ones. Each file below adds exactly one thing to `POC32R.SYS`, the 
 | `POC32D4.SYS` | 120 bytes of padding in the data object | a larger data object, no fixups |
 | `POC32A.SYS` ... `POC32.SYS` | the combinations that hung | |
 
+## Controls after `POC32R.SYS` hung
+
+`POC32R.SYS` hung although it differs from `POC32V1.SYS` (which booted) by one unused routine, so it is not certain that the
+first build actually ran (no beep in a VM, no message, no log). Two controls, in this order:
+
+1. `POC32V1.SYS` again, and see whether it still boots (same file as before: 659 bytes).
+2. `POC32N.SYS` (542 bytes): an LX physical device driver with **only 16-bit objects**: no 32-bit object and no far call. If this
+   hangs too, the LX container itself is the problem (the loader may expect something I have not set in the module header),
+   not the 16:32 call.
+
 ## Boot test (on ArcaOS)
 
 Copy `POC32.SYS` to `C:\` and add `DEVICE=C:\POC32.SYS` at the **end** of `CONFIG.SYS`. Expected: one beep of about a

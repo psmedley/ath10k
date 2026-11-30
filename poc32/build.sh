@@ -18,5 +18,8 @@ build POC32A.SYS  "-dRETVAL -dCMP -dTABLES"                       # the build th
 build POC32B.SYS  "-dRETVAL -dCMP -dTABLES -dCOMS"
 build POC32C.SYS  "-dRETVAL -dCMP -dTABLES -dMSG"
 build POC32.SYS   "-dRETVAL -dCMP -dTABLES -dCOMS -dMSG"
+# the 16-bit-only control: an LX physical device driver with no 32-bit object and no far call at all
+nasm -f obj -dNOFAR hdr16.asm -o hdr16.obj
+wlink @poc32n.lnk
 rm -f *.obj *.map
 ls -l POC32*.SYS
