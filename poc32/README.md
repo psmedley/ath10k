@@ -78,6 +78,21 @@ Test one per boot (the last `DEVICE=` line), stop at the first that does somethi
 All four also write `A`, `3`, `B`, `K` to COM1 (VirtualBox: Serial Ports > Raw File). The message appears near the end of driver
 loading; a quiet boot is not proof that the driver ran.
 
+## Round 5: following uniaud32's startup.asm (v5)
+
+`hdr16w.asm` / `core32w.asm` (build: `nasm -f obj` both, then `wlink @poc32w.lnk`; `build.sh` does not build these) follow the pattern of
+uniaud32's `drv32/startup.asm` (GPL-2.0-or-later, netlabsorg/uniaud32):
+
+* the 16-bit stub **loads DS itself** (`mov ax, DGROUP / mov ds, ax`) and saves all registers: in the earlier builds `[farptr32]` was
+  read through whatever DS the kernel had, which would give a garbage far call (and fits "16-bit only boots, everything with
+  the far call hangs"),
+* the 32-bit entry saves DS/ES, loads the ring-0 flat data selector `0160h`, runs, restores, `retf`,
+* messages go out with **DosWrite to stdout** (import `DOSWRITE` = `DOSCALLS.138`) from the 16-bit side, three lines in order:
+  `INIT reached`, `calling the 32-bit core ...`, then `ran and returned 3232h` (or `returned, but not 3232h`). If only the first two appear
+  the far call is the problem; if only the first appears, something between.
+
+`POC32W.SYS` (985 bytes, plain wlink output) and `POC32WP.SYS` (patched module flags, see round 3).
+
 ## Round 4: `POC32N.SYS` (16-bit only) boots, so the container is fine
 
 The failure must be the 32-bit object or the far call into it. At INIT a fault shows as a silent hang, but a trap at INIT COMPLETE
