@@ -25,6 +25,17 @@ stub shows one of two boot messages with DevHelp SaveMessage:
 * `POC32: the far call came back, but not with 3232h in AX.` - it came back, but something is off.
 * no message and a normal boot - the driver was not loaded or INIT did not run (check for a loader message on screen).
 
+## Version 3: what to compare, and a way to see the result without the screen
+
+`POC32.SYS` (945 bytes) shows the boot message and also writes progress characters to COM1; `POC32Q.SYS` (919 bytes) is the same
+without the boot message (no DevHelp call after the far call), to tell a problem in the message from a problem in the far call.
+COM1 characters, in order: `A` (strategy stub reached INIT), `3` (the 32-bit code is running), `B` (the far call came back),
+then `K` (with 3232h) or `X` (with another value). In VirtualBox, the serial port can be sent to a file
+(Settings > Serial Ports > Port 1 > "Raw File"), which gives the result even if the screen goes blank.
+
+v2 hung the boot with a flashing cursor. A likely cause: after DevHelp SaveMessage the stub used ES (the request packet
+pointer) although DevHelp may change it. v3 saves and restores ES, DS, BX, SI and DI around the call.
+
 ## Boot test (on ArcaOS)
 
 Copy `POC32.SYS` to `C:\` and add `DEVICE=C:\POC32.SYS` at the **end** of `CONFIG.SYS`. Expected: one beep of about a

@@ -39,6 +39,8 @@ global strat_entry
 strat_entry:
         cmp     byte [es:bx+2], 0               ; command 0 = INIT
         jne     .done
+        mov     al, 'A'                         ; COM1 progress: A = strategy stub, INIT reached
+        call    com_putc
         mov     ax, [es:bx+14]                  ; INIT packet: DevHelp entry (offset, segment) at +14
         mov     [_rt_devhelp], ax
         mov     ax, [es:bx+16]
@@ -48,16 +50,32 @@ strat_entry:
         o32 call far [farptr32]                 ; 16:32 far call (m16:32) into the 32-bit core
         pop     bx
         pop     es
+        mov     cx, ax                          ; the 32-bit shim returns 3232h in EAX
+        mov     al, 'B'                         ; B = the far call came back
+        call    com_putc
         mov     si, msg_ok
-        cmp     ax, 0x3232                      ; the 32-bit shim returns 3232h in EAX
+        mov     al, 'K'                         ; K = ... with 3232h
+        cmp     cx, 0x3232
         je      .say
         mov     si, msg_bad
+        mov     al, 'X'                         ; X = ... with another value
 .say:
+        call    com_putc
+%ifndef QUIET
+        push    es                              ; DevHelp may change any register: keep what we still need
+        push    ds
         push    bx
+        push    si
+        push    di
         xor     bx, bx
         mov     dl, 0x3D                        ; DevHelp SaveMessage (DS:SI = message table)
         call    far [_rt_devhelp]
+        pop     di
+        pop     si
         pop     bx
+        pop     ds
+        pop     es
+%endif
         mov     word [es:bx+14], text_end       ; code end
         mov     word [es:bx+16], rt_data_end    ; data end
 .done:
@@ -66,6 +84,26 @@ strat_entry:
 
 segment _TEXT
 text_end:
+
+; AL = character to COM1 (3F8h); waits a bounded time for the transmitter; preserves all registers
+com_putc:
+        push    ax
+        push    cx
+        push    dx
+        mov     ah, al
+        mov     cx, 0x4000
+        mov     dx, 0x3FD
+.w:     in      al, dx
+        test    al, 0x20
+        jnz     .go
+        loop    .w
+.go:    mov     dx, 0x3F8
+        mov     al, ah
+        out     dx, al
+        pop     dx
+        pop     cx
+        pop     ax
+        ret
 
 segment RTEND
 rt_data_end:
