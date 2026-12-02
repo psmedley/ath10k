@@ -1,20 +1,13 @@
 @echo off
 rem SPDX-License-Identifier: GPL-2.0-only
-rem Build QCA6174.OS2 on OS/2 / ArcaOS with Open Watcom 2.0 (binp on PATH, WATCOM set) + NASM.
-rem usage: build                 (compile everything and link)
-rem        build file1 file2 ... (recompile only these C files, e.g. "build ath_wmi", then link)
-rem The compiler flags are written out on each wcc line: CMD.EXE does not expand %VAR% the same way
-rem inside a FOR command, and wcc then sees the flags as extra file names (E1139).
-set WATCOM=u:\WATCOM
-set PATH=u:\WATCOM\binp;C:\usr\bin;%PATH%
+rem Build mixed 16/32-bit QCA6174.OS2 on OS/2 / ArcaOS with Open Watcom 2.0 (wcc386, wasm, wlink).
+rem usage: build    (run in qca6174\src; objects go to obj\, the driver to QCA6174.OS2)
+if "%WATCOM%"=="" set WATCOM=u:\WATCOM
+set PATH=%WATCOM%\binp;%PATH%
+set beginlibpath=%WATCOM%\binp\dll
 set INCLUDE=
-set beginlibpath=u:\watcom\binp\dll
-set INCLUDE=
-for %%f in (qc_hdr qc_lib qc_ndisx qc_end) do nasm -f obj %%f.asm -o %%f.obj
-if "%1"=="" goto all
-for %%f in (%1 %2 %3 %4 %5 %6 %7 %8 %9) do wcc -bt=os2 -2 -obilmr -s -ze -zl -zq -zff -zgf -ms -wx -zp1 -zu -j %%f.c
-goto link
-:all
-for %%f in (qc_strat qc_pci qc_mem qc_fw ath_ce ath_boot ath_htc ath_wmi ath_htt ath_sta qc_ndis qc_nic qc_dbg) do wcc -bt=os2 -2 -obilmr -s -ze -zl -zq -zff -zgf -ms -wx -zp1 -zu -j %%f.c
-:link
+if not exist obj mkdir obj
+for %%f in (startup16 ndis16 rt32 end16) do wasm -5p -bt=os2 -zq -i=os2 -fo=obj\%%f.obj os2\%%f.asm
+for %%f in (strat pci mem ndis genmac dbg) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=ath -fo=obj\%%f.obj os2\%%f.c
+for %%f in (ath_fw ath_ce ath_boot ath_htc ath_wmi ath_htt ath_sta) do wcc386 -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=ath -fo=obj\%%f.obj ath\%%f.c
 wlink @qca6174.lnk

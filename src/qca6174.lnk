@@ -1,29 +1,60 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# wlink directives for QCA6174.OS2 (same container form as the RTL88EU driver: 16-bit NE "dll" with an
-# IOPL code segment, no default libraries). qc_hdr.obj must be first, qc_end.obj last.
-format os2 dll
+# wlink directives for QCA6174.OS2 (mixed 16/32-bit OS/2 LX Physical Device Driver).
+# Modeled on iwlwifi (exp/mixed-16-32), uniaud32 and MultiMac:
+#   Object 1: DATA16 (device headers QCAHLP$ -> WRND32$ at offset 0, NDIS 2.0.1 tables)
+#   Object 2: CODE16 (16-bit stubs, Ring-3 INIT helper, NDIS thunks, DevHlp trampoline)
+#   Object 3: CGROUP (32-bit flat code, KernVMLock'd)
+#   Object 4: DGROUP (32-bit flat data/BSS, KernVMLock'd)
+# startup16.obj MUST be first, end16.obj MUST be last.
+system os2v2 physdevice
 name QCA6174.OS2
-option quiet,map=QCA6174.map,verbose,caseexact,eliminate,nodefaultlibs
-option description '@#QCA6174-OS2:0.0.1#@##1## 19 Nov 2026 12:00:00     ARCAOS-DEV::en:US:2:::@@Qualcomm Atheros QCA6174 PCIe WiFi driver for OS/2 and ArcaOS (GenMAC + NDIS) phase 1'
-segment class 'CODE' iopl
-import DOSOPEN DOSCALLS.70
-import DOSCLOSE DOSCALLS.59
-import DOSREAD DOSCALLS.137
-import DOSDEVIOCTL DOSCALLS.53
-file qc_hdr.obj
-file qc_lib.obj
-file qc_ndisx.obj
-file qc_strat.obj
-file qc_pci.obj
-file qc_mem.obj
-file qc_fw.obj
-file ath_ce.obj
-file ath_boot.obj
-file ath_htc.obj
-file ath_wmi.obj
-file ath_htt.obj
-file ath_sta.obj
-file qc_ndis.obj
-file qc_nic.obj
-file qc_dbg.obj
-file qc_end.obj
+option quiet,map=QCA6174.map,verbose,caseexact,int,tog,dosseg,eliminate,nodefaultlibs,alignment=16
+option modname='QCA6174'
+option description '@#QCA6174-OS2:0.0.2#@##1## 02 Dec 2026 19:00:00     ARCAOS-DEV::en:US:2:::@@Qualcomm Atheros QCA6174/QCA9377 (mixed 16/32) PCIe WiFi driver for OS/2 and ArcaOS'
+segment class 'DATA16' shared
+segment class 'DATA'   shared
+segment class 'CONST'  shared
+segment class 'BSS'    shared
+
+import DOS32FLATDS             DOSCALLS.370
+import DOSOPEN                 DOSCALLS.70
+import DOSCLOSE                DOSCALLS.59
+import DOSREAD                 DOSCALLS.137
+import DOSWRITE                DOSCALLS.138
+import DOSDEVIOCTL             DOSCALLS.53
+
+import KernBlock               KEE.30
+import KernWakeup              KEE.31
+import KernThunkStackTo16      KEE.40
+import KernThunkStackTo32      KEE.41
+import KernSerialize16BitDD    KEE.42
+import KernUnserialize16BitDD  KEE.43
+import KernArmHook             KEE.44
+import KernAllocateContextHook KEE.45
+import KernCopyIn              KEE.50
+import KernCopyOut             KEE.51
+import KernVMAlloc             KEE.60
+import KernVMFree              KEE.61
+import KernVMLock              KEE.62
+import KernVMUnlock            KEE.63
+import KernLinToPageList       KEE.64
+import KernSelToFlat           KEE.66
+import _KernSISData            KEE.90
+
+file obj/startup16.obj
+file obj/ndis16.obj
+file obj/rt32.obj
+file obj/strat.obj
+file obj/pci.obj
+file obj/mem.obj
+file obj/ath_fw.obj
+file obj/ath_ce.obj
+file obj/ath_boot.obj
+file obj/ath_htc.obj
+file obj/ath_wmi.obj
+file obj/ath_htt.obj
+file obj/ath_sta.obj
+file obj/ndis.obj
+file obj/genmac.obj
+file obj/dbg.obj
+file obj/end16.obj

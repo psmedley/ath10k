@@ -67,6 +67,7 @@ static ULONG ce_rd(CE *c, USHORT reg)          { return ath_rd(c->ctrl + reg); }
 static void  ce_wr(CE *c, USHORT reg, ULONG v) { ath_wr(c->ctrl + reg, v); }
 
 typedef struct { ULONG addr; USHORT nbytes; USHORT flags; } CEDESC;
+typedef char ath_chk_cedesc[(sizeof(CEDESC) == 8) ? 1 : -1];
 #define DESC(ring, i) ((CEDESC FAR *)(DPTR(ring) + ((i) << 3)))
 
 int ce_alloc(void)

@@ -1,4 +1,5 @@
+src/obj/
+src/QCA6174.OS2
 *.obj
 *.map
 *.err
-src/QCA6174.OS2

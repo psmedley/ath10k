@@ -360,6 +360,8 @@ static int chip_reset(void)
 /* ---- ath10k_pci_init_config: CE configuration and service map into the target, early alloc, go ---- */
 typedef struct { ULONG pipenum, pipedir, nentries, nbytes_max, flags, reserved; } PIPECFG;
 typedef struct { ULONG svc, dir, pipe; } SVCMAP;
+typedef char ath_chk_pipecfg[(sizeof(PIPECFG) == 24) ? 1 : -1];
+typedef char ath_chk_svcmap[(sizeof(SVCMAP) == 12) ? 1 : -1];
 
 #define PIPEDIR_IN    1
 #define PIPEDIR_OUT   2
@@ -606,7 +608,8 @@ static int run_otp(void)
 static int code_swap(void)
 {
    static UCHAR hwinfo[208];                      /* struct ath10k_swap_code_seg_hw_info                */
-   ULONG pos, end, total = 0, size, phys, len, tgt = 0xFFFFFFFFUL;
+   DMA    seg;
+   ULONG  pos, end, total = 0, size, len, tgt = 0xFFFFFFFFUL;
    USHORT n;
    UCHAR  log2 = 0;
 
@@ -614,8 +617,7 @@ static int code_swap(void)
       return 0;
    size = (g_fw.swap_len + 1) & ~1UL;
    if (size > 512UL * 1024UL) { qc_err("code swap image too large", size); return -1; }
-   phys = dma_big(size);
-   if (!phys) { qc_err("no memory for the code swap segment", size); return -2; }
+   if (dma_big_alloc(size, 4096, &seg)) { qc_err("no memory for the code swap segment", size); return -2; }
    pos = g_fw.swap_off;
    end = pos + g_fw.swap_len;
    while (pos + 8 <= end) {
@@ -626,17 +628,9 @@ static int code_swap(void)
       }
       if (len > end - pos - 8) return -3;
       pos += 8;
-      while (len) {                                /* copy payload to host memory, 4 KB at a time         */
-         static UCHAR t[512];
-
-         n = (len > 512UL) ? 512 : (USHORT)len;
-         if (blob_read(&g_fwblob, pos, (UCHAR FAR *)t, n)) return -4;
-         {
-            USHORT s = scr_map(SCR_B, phys + total, n);
-
-            if (!s) return -5;
-            rt_movmem(MAKEP(s, 0), (PVOID)t, n);
-         }
+      while (len) {                                /* copy payload straight into flat host DMA memory     */
+         n = (len > 4096UL) ? 4096 : (USHORT)len;
+         if (blob_read(&g_fwblob, pos, seg.va + total, n)) return -4;
          pos += n; total += n; len -= n;
       }
    }
@@ -648,7 +642,7 @@ static int code_swap(void)
    put32((UCHAR FAR *)hwinfo + 4, 1UL);           /* num_segs                                            */
    put32((UCHAR FAR *)hwinfo + 8, size);          /* size                                                */
    put32((UCHAR FAR *)hwinfo + 12, (ULONG)log2);  /* size_log2                                           */
-   put32((UCHAR FAR *)hwinfo + 16, phys);         /* bus_addr[0]                                         */
+   put32((UCHAR FAR *)hwinfo + 16, seg.phys);     /* bus_addr[0]                                         */
    return bmi_write_memory(tgt, (UCHAR FAR *)hwinfo, sizeof(hwinfo));
 }
 

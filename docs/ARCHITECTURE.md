@@ -6,56 +6,48 @@
  Wireless LAN Monitor / wpa_supplicant              TCP/IP (NDIS 2.0.1 protocol)
         | DosDevIOCtl cat 99h (GenMAC OIDs)                 | TransmitChain / ReceiveChain
         v                                                    v
-   qc_nic.c  (OID layer)                             qc_ndis.c (MAC tables, indications)
+   os2/genmac.c (OID layer)                          os2/ndis.c (MAC tables, indications)
         \                                                   /
-         +------------ ath_sta.c (scan table; phase 2: join, keys, data) ----+
+         +------------ ath/ath_sta.c (scan table, join, keys, data) ----+
                                |
-                ath_wmi.c (WMI-TLV)       [phase 2: ath_htt.c (HTT data)]
+                ath/ath_wmi.c (WMI-TLV)       ath/ath_htt.c (HTT data)
                                |
-                ath_htc.c (HTC endpoints, credits, service loop)
+                ath/ath_htc.c (HTC endpoints, credits, service loop)
                                |
-                ath_ce.c (copy engines, diagnostic window)   ath_boot.c (reset, BMI, firmware download)
+                ath/ath_ce.c (copy engines, diag window)   ath/ath_boot.c (reset, BMI, fw download)
                                |
-                qc_pci.c (PCI config, BAR0 MMIO, IRQ, context hook)   qc_mem.c (DMA memory, firmware blobs)
+                os2/pci.c (PCI config, BAR0 MMIO, IRQ, context hook)   os2/mem.c (DMA memory, blobs)
                                |
-                         QCA6174 (PCIe)
+                         QCA6174 / QCA9377 (PCIe)
 ```
 
-One 16-bit PDD, character device `WRND32$`, the same container and segment layout as the RTL88EU driver
-(NE "dll", IOPL code segment, header first, resident-end markers last).
+One mixed 16/32-bit LX Physical Device Driver (`system os2v2 physdevice`), character device `WRND32$` (preceded by an internal `QCAHLP$` helper header used only during `CONFIG.SYS` `CMD_INIT` to bounce from Ring 3 to Ring 0, following `iwlwifi` `exp/mixed-16-32`, `uniaud32`, and the OS/2 MultiMac drivers). All 16-bit OS/2 and NDIS 2.0.1 entry points live in a ~4 KB `DATA16`/`CODE16` shim; all OS/2 plumbing and `ath/*.c` run as flat 32-bit Ring-0 code (`CODE32`/`DGROUP`, permanently locked with `KernVMLock`) with no 64 KB segment limit.
 
 ## 2. Source map
 
 | File | Role | Origin |
 |---|---|---|
-| `qc_hdr.asm`, `qc_end.asm` | device header, segment order, strategy entry; resident end | RTL88EU `rt_hdr.asm`, `rt_end.asm` |
-| `qc_lib.asm` | DevHelp wrappers, SMP locks, context-hook entry; **new:** 32-bit MMIO/port access, SetIRQ/EOI, the interrupt entry | RTL88EU `rt_lib.asm` + new |
-| `qc_ndisx.asm`, `qc_ndis.c/.h` | NDIS 2.0.1 MAC | RTL88EU `rt_ndisx.asm`, `rt_ndis.c/.h` |
-| `qc_strat.c` | strategy routine, INIT, clock | RTL88EU `rt_strat.c` |
-| `qc_nic.c` | GenMAC OID device | RTL88EU `rtl_nic.c` |
-| `qc_pci.c` | PCI configuration (mechanism #1), BAR0 windows, interrupt handler, context hook | new |
-| `qc_mem.c` | GDT selectors, DMA chunks, scratch mappings, firmware blobs | new |
-| `qc_fw.c` | `firmware-N.bin` / `board-2.bin` containers | ath10k `core.c` |
-| `ath_ce.c` | copy engines, diagnostic window | ath10k `ce.c`, `pci.c` |
-| `ath_boot.c` | wake, cold/warm reset, `init_config`, BMI, board data, OTP, code swap, firmware download, the bring-up sequence | ath10k `pci.c`, `bmi.c`, `core.c`, `swap.c` |
-| `ath_htc.c` | HTC and the service loop | ath10k `htc.c`, `pci.c` |
-| `ath_wmi.c` | WMI-TLV: init, ready, regdomain, channel list, vdev, scan | ath10k `wmi-tlv.c`, `wmi.c`, `mac.c` |
-| `ath_sta.c` | scan table; phase-2 stubs | new |
-| `qc_dbg.c` | COM1 trace, firmware upload, status text, debug commands | new |
+| `os2/segments.inc`, `os2/kee.h` | 4-object LX `PHYSDEVICE` segment layout; self-contained KEE32 ordinal declarations (no IBM DDK) | `iwlwifi` `exp/mixed-16-32` / `uniaud32` / MultiMac |
+| `os2/startup16.asm`, `os2/ndis16.asm`, `os2/rt32.asm`, `os2/end16.asm` | 16-bit device headers (`QCAHLP$` -> `WRND32$`), Ring-3 INIT helper, 16-bit NDIS 2.0.1 tables & FAR PASCAL stubs/trampolines, SMP-safe stack-local 16<->32 thunks, `DevHlp` trampoline, 32-bit SMP/port/copy helpers, resident/lock end markers | `iwlwifi` `exp/mixed-16-32` (WASM) |
+| `os2/strat.c`, `os2/ndis.c/.h`, `os2/genmac.c` | 32-bit strategy routine, Ring-0 INIT + `KernVMLock`, `_KernSISData` clock; 32-bit NDIS 2.0.1 MAC + `PROTOCOL.INI` parser; GenMAC OIDs (`KernCopyIn`/`KernCopyOut`) | ported to flat 32-bit |
+| `os2/pci.c` | PCI configuration (mechanism #1), single flat 2 MB BAR0 `KernVMAlloc(KEE_VMA_PHYS)` mapping, IRQ entry, serialized 16-bit DevHlp context hook | ported to flat 32-bit |
+| `os2/mem.c` | flat 32-bit DMA chunks (`KernVMAlloc` + `KernLinToPageList`), `dma_big_alloc`/`free`, `phys_ioremap`/`iounmap`, flat 4 MB firmware blobs, 5 GDT selectors for NDIS 16-bit interop | ported to flat 32-bit |
+| `os2/dbg.c` | COM1 trace, firmware upload, 16 KB status text, debug commands | ported to flat 32-bit |
+| `ath/ath_fw.c` | `firmware-N.bin` / `board-2.bin` containers | ath10k `core.c` |
+| `ath/ath_ce.c` | copy engines, diagnostic window | ath10k `ce.c`, `pci.c` |
+| `ath/ath_boot.c` | wake, cold/warm reset, `init_config`, BMI, board data, OTP, code swap, firmware download, the bring-up sequence | ath10k `pci.c`, `bmi.c`, `core.c`, `swap.c` |
+| `ath/ath_htc.c` | HTC and the service loop | ath10k `htc.c`, `pci.c` |
+| `ath/ath_wmi.c` | WMI-TLV: init, ready, regdomain, channel list, vdev, scan, join, keys | ath10k `wmi-tlv.c`, `wmi.c`, `mac.c` |
+| `ath/ath_htt.c` | HTT data path: in-order RX, native-WiFi decap, TX on CE4 | ath10k `htt.c`, `htt_tx.c`, `htt_rx.c` |
+| `ath/ath_sta.c` | scan table, join/leave, keys, EAPOL queue, Ethernet <-> 802.11 glue | QCA6174 station |
 
 ## 3. Memory
 
-* **BAR0** (2 MB of registers) is mapped by 32 GDT selectors of 64 KB (PhysToGDTSelector). Every register
-  access is one 32-bit bus cycle (`qc_rd32`/`qc_wr32`): 16-bit C would split it into two 16-bit cycles,
-  which the chip does not accept. The device is kept awake for good (`PCIE_SOC_WAKE`), as ath10k does
-  with `pci_ps` off, so there is no per-access wake/sleep.
-* **DMA memory**: 12 chunks of 64 KB from AllocPhys at INIT, each with a permanent GDT selector; rings and
-  buffers are carved out of them. Host ring sizes are smaller than Linux's (see the table in `ath_ce.c`).
-* **Firmware host memory** that the firmware asks for in the service-ready event (`mem_reqs`) and the
-  code-swap segment are separate AllocPhys blocks; the driver never touches them after zeroing.
-* **Firmware files** are written to the device at run time and kept as lists of 64 KB physical blocks
-  (`BLOB`); they need not be contiguous because only the driver reads them (through a scratch selector).
-* DGROUP is about 17 KB.
+* **BAR0** (2 MB of registers) is mapped once into flat 32-bit kernel address space via `phys_ioremap()` (`KernVMAlloc` with `KEE_VMA_PHYS`). Every register access is a single 32-bit volatile MMIO read/write (`ath_rd`/`ath_wr`). The device is kept awake (`PCIE_SOC_WAKE`), as ath10k does with `pci_ps` off.
+* **DMA memory**: 16 chunks of 64 KB (`KernVMAlloc` fixed + contiguous + `KernLinToPageList`) with permanent flat 32-bit virtual addresses; rings and buffers are carved out of them with `dma_get()` / `dma_get_al()`.
+* **Firmware host memory** (`mem_reqs`) and the **code-swap segment** are allocated via `dma_big_alloc()` (`KernVMAlloc` physically contiguous) and zeroed/filled directly via their flat virtual addresses.
+* **Firmware files** are written to `\DEV\WRND32$` at run time and kept as lists of flat 64 KB `KernVMAlloc` blocks (`BLOB`, up to 4 MB); zero scratch GDT selectors are needed.
+* **NDIS 16-bit interop**: only 5 GDT selectors are allocated at INIT — 4 mapping low-memory fixed NDIS ReceiveChain buffer pools (128 x 1520 bytes = 192 KB) for 16-bit `TCPIP`/`SOCKETS.SYS` SMP safety, plus 1 interrupt-safe scratch selector (`g_scr_tx_sel`) for physical NDIS TransmitChain blocks (`ptrType == 0`).
 
 ## 4. Execution contexts
 

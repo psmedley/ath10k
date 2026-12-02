@@ -348,15 +348,13 @@ static ULONG mul_small(ULONG a, USHORT n)            /* a * n without a 32-bit m
    return r;
 }
 
-static void zero_phys(ULONG ph, ULONG len)
+static void zero_flat(UCHAR *va, ULONG len)
 {
    while (len) {
       USHORT k = (len > 0x8000UL) ? 0x8000 : (USHORT)len;
-      USHORT s = scr_map(SCR_B, ph, k);
 
-      if (!s) return;
-      rt_setmem(MAKEP(s, 0), 0, k);
-      ph += k;
+      rt_setmem(va, 0, k);
+      va += k;
       len -= k;
    }
 }
@@ -367,8 +365,11 @@ static int alloc_host_mem(void)
 
    g_nchunk_tgt = 0;
    for (i = 0; i < g_nmemreq; i++) {
-      ULONG  units = g_memreq[i].units, len, ph;
+      ULONG  units = g_memreq[i].units, len;
+      DMA    d;
 
+      d.va = NULL;
+      d.phys = 0;
       if (g_memreq[i].info & NUM_UNITS_IS_NUM_ACTIVE_PEERS)  units = TLV_NUM_PEERS + 1;
       else if (g_memreq[i].info & NUM_UNITS_IS_NUM_PEERS)    units = TLV_NUM_PEERS + 1;
       else if (g_memreq[i].info & NUM_UNITS_IS_NUM_VDEVS)    units = TLV_NUM_VDEVS + 1;
@@ -376,18 +377,21 @@ static int alloc_host_mem(void)
          return -1;
       for (;;) {
          len = mul_small(g_memreq[i].unit_size, (USHORT)units);
-         ph = len ? dma_big(len) : 0;
-         if (ph || units <= 1)
+         if (len && dma_big_alloc(len, 4096, &d) == 0)
+            break;
+         d.va = NULL;
+         d.phys = 0;
+         if (units <= 1)
             break;
          units >>= 1;                                /* halve the pool until it fits (as ath10k does)   */
       }
-      if (!ph) {
+      if (!d.phys || !d.va) {
          qc_err("no memory for firmware host memory request", g_memreq[i].req_id);
          return -2;
       }
-      zero_phys(ph, len);
+      zero_flat(d.va, len);
       g_chunk[g_nchunk_tgt].req_id = g_memreq[i].req_id;
-      g_chunk[g_nchunk_tgt].phys   = ph;
+      g_chunk[g_nchunk_tgt].phys   = d.phys;
       g_chunk[g_nchunk_tgt].len    = len;
       g_nchunk_tgt++;
    }

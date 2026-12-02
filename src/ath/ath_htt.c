@@ -119,8 +119,7 @@ static int rx_alloc(void)
    for (c = 0; c < nc; c++)
       for (k = 0; k < RX_PER_CHUNK; k++, i++) {
          off = (ULONG)k << 11;                   /* k * 2048                                                   */
-         g_rb[i].sel  = a[c].sel;
-         g_rb[i].off  = (USHORT)(a[c].off + (USHORT)off);
+         g_rb[i].va   = a[c].va + off;
          g_rb[i].phys = a[c].phys + off;
       }
    g_alloc_done = 1;

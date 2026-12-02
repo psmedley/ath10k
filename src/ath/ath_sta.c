@@ -12,7 +12,7 @@
  * All of it runs in the GenMAC request path (task time, under nic_lock) and may block in ath_wait().
  */
 #include "qca.h"
-#include "qc_ndis.h"
+#include "ndis.h"
 
 net_t  g_net[NET_MAX];
 USHORT g_nnet;
