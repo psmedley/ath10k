@@ -15,7 +15,7 @@
  *
  * Message type numbers are those of the TLV firmware (htt_tlv_t2h_msg_types).
  */
-#include "qca.h"
+#include "ath10k.h"
 
 #define H2T_VERSION_REQ     0
 #define H2T_TX_FRM          1

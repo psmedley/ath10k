@@ -8,7 +8,7 @@
  *   - anything else is a debug command line: up, scan, join <ssid>, leave, r <hex>, d <hex> (results on COM1).
  * Reading \DEV\WRND32$ returns the driver state as KEY=VALUE lines, then end of file.
  */
-#include "qca.h"
+#include "ath10k.h"
 
 extern ULONG g_cs32_start, g_cs32_len, g_ds32_start, g_ds32_len;
 

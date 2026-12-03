@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * ndis.h - NDIS 2.0.1 MAC wire definitions for the mixed 16/32-bit QCA6174 OS/2 driver.
+ * ndis.h - NDIS 2.0.1 MAC wire definitions for the mixed 16/32-bit ath10k OS/2 driver.
  *
  * All 16:16 pointers inside NDIS 2.0.1 structures are typed explicitly as FARPTR16 so
  * 32-bit C code can never dereference them without rt_virt16_to_lin() or copy_from_sel16().
@@ -8,7 +8,7 @@
 #ifndef QC_NDIS_H
 #define QC_NDIS_H
 
-#include "qca.h"
+#include "ath10k.h"
 
 typedef unsigned short WORD;
 typedef unsigned long  DWORD;

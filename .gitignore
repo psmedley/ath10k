@@ -1,5 +1,5 @@
 src/obj/
-src/QCA6174.OS2
+src/ATH10K.OS2
 *.obj
 *.map
 *.err

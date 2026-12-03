@@ -5,7 +5,7 @@
 ;
 ; Architecture (modeled on uniaud32, MultiMac, and iwlwifi exp/mixed-16-32):
 ;   DATA16 offset 0 holds two chained PDD headers:
-;     1. QCAHLP$  - internal helper used only during CONFIG.SYS CMD_INIT to bounce from
+;     1. ATHHLP$  - internal helper used only during CONFIG.SYS CMD_INIT to bounce from
 ;                   Ring 3 (IOPL) to Ring 0 (CPL 0) so 32-bit CODE32 can be entered and
 ;                   locked with KernVMLock.
 ;     2. WRND32$  - the GenMAC-compatible device opened by XWLAN, wpa_supplicant, and
@@ -83,7 +83,7 @@ CODE16 ends
 ; ===========================================================================================
 DATA16 segment
 
-; Header 1: QCAHLP$ (MUST be at DATA16:0000)
+; Header 1: ATHHLP$ (MUST be at DATA16:0000)
         public help_header
 help_header:
         dw offset DATA16:wrnd_header
@@ -91,7 +91,7 @@ help_header:
         dw ATTR_DRV
         dw offset CODE16:help_stub_strategy
         dw 0                            ; no IDC entry
-        db 'QCAHLP$ '                   ; 8-byte helper device name
+        db 'ATHHLP$ '                   ; 8-byte helper device name
         db 8 dup (0)                    ; reserved
         dw CAP_DRV_LO
         dw 0
@@ -128,7 +128,7 @@ init16_gdt_sels dw 16 dup (0)           ; 16:16 scratch array for AllocGDTSelect
 init16_pbuf     db 256 dup (0)          ; PROTOCOL.INI read chunk
 init16_mbuf     db 1024 dup (0)         ; /V boot banner output buffer
 
-szHelpName      db 'QCAHLP$', 0
+szHelpName      db 'ATHHLP$', 0
 szProtoIni      db '\IBMCOM\PROTOCOL.INI', 0
 
 DATA16 ends
@@ -139,7 +139,7 @@ DATA16 ends
 CODE16 segment
         assume cs:CODE16, ds:DATA16
 
-; ---- Helper device (QCAHLP$) strategy routine --------------------------------------------
+; ---- Helper device (ATHHLP$) strategy routine --------------------------------------------
 ; Used ONLY during CONFIG.SYS INIT to execute 32-bit Ring-0 code (INIT32_, PI_FEED32_,
 ; INIT32_DONE_).
         align 2
@@ -275,7 +275,7 @@ device_init proc near
         push    si
         push    di
 
-        ; 1. Open QCAHLP$ -> Ring-0 INIT32_ (KernVMLock, args, mem_init, pci_find)
+        ; 1. Open ATHHLP$ -> Ring-0 INIT32_ (KernVMLock, args, mem_init, pci_find)
         push    seg DATA16
         push    offset DATA16:szHelpName
         push    ss
@@ -303,7 +303,7 @@ device_init proc near
         call    ndis16_register_protman
         mov     word ptr init16_ndis_rc, ax
 
-        ; 3. Read \IBMCOM\PROTOCOL.INI in 256-byte chunks -> feed to Ring-0 via QCAHLP$ IOCtl
+        ; 3. Read \IBMCOM\PROTOCOL.INI in 256-byte chunks -> feed to Ring-0 via ATHHLP$ IOCtl
         push    seg DATA16
         push    offset DATA16:szProtoIni
         push    ss
@@ -351,7 +351,7 @@ device_init proc near
         call    DOSCLOSE
 
 @@close_help:
-        ; 4. Close QCAHLP$ -> triggers Ring-0 INIT32_DONE_ (flushes PROTOCOL.INI + builds /V banner)
+        ; 4. Close ATHHLP$ -> triggers Ring-0 INIT32_DONE_ (flushes PROTOCOL.INI + builds /V banner)
         push    word ptr [bp - 2]
         call    DOSCLOSE
 

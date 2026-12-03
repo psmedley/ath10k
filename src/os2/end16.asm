@@ -1,7 +1,7 @@
 ; SPDX-License-Identifier: GPL-2.0-only
 ;
 ; end16.asm - Resident-end markers for 16-bit (DATA16/CODE16) and 32-bit (CGROUP/DGROUP)
-; segments (Open Watcom WASM). MUST be linked LAST in qca6174.lnk!
+; segments (Open Watcom WASM). MUST be linked LAST in ath10k.lnk!
 
         .386p
 

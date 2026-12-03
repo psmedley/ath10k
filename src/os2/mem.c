@@ -7,7 +7,7 @@
  * Only 5 GDT selectors are allocated at INIT: 4 for 16-bit NDIS ReceiveChain buffers and
  * 1 interrupt-safe scratch selector (g_scr_tx_sel) for NDIS TransmitChain physical blocks.
  */
-#include "qca.h"
+#include "ath10k.h"
 
 #define NCHUNK      16                          /* 16 x 64 KB = 1 MB of contiguous DMA chunks   */
 #define CHUNK_SZ    0x10000UL

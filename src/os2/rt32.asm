@@ -146,7 +146,7 @@ INIT32_ proc far
         retf
 INIT32_ endp
 
-; PI_FEED32_: called from QCAHLP$ CMD_GENIOCTL during INIT
+; PI_FEED32_: called from ATHHLP$ CMD_GENIOCTL during INIT
         align 4
         public PI_FEED32_
 PI_FEED32_ proc far
@@ -165,7 +165,7 @@ PI_FEED32_ proc far
         retf
 PI_FEED32_ endp
 
-; INIT32_DONE_: called from QCAHLP$ CMD_CLOSE at end of INIT
+; INIT32_DONE_: called from ATHHLP$ CMD_CLOSE at end of INIT
         align 4
         public INIT32_DONE_
 INIT32_DONE_ proc far

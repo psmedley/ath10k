@@ -2,7 +2,7 @@
 /*
  * pci.c - PCI discovery, flat 32-bit BAR0 MMIO (2 MB), IRQ entry, and serialized 16-bit context hook.
  */
-#include "qca.h"
+#include "ath10k.h"
 
 #define PCI_ADDR_PORT   0x0CF8
 #define PCI_DATA_PORT   0x0CFC

@@ -7,7 +7,7 @@
  * Numeric tag, command and event values were computed from the enums in ath10k wmi-tlv.h / wmi.h
  * (enum wmi_tlv_tag, WMI_TLV_CMD(grp)/WMI_TLV_EV(grp) = grp << 12 | 1, then sequential).
  */
-#include "qca.h"
+#include "ath10k.h"
 
 /* commands */
 #define WMI_TLV_INIT_CMDID              0x00001UL

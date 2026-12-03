@@ -1,4 +1,4 @@
-# Architecture - QCA6174 for OS/2
+# Architecture - ath10k for OS/2 (QCA6174, QCA9377)
 
 ## 1. Big picture
 
@@ -21,14 +21,14 @@
                          QCA6174 / QCA9377 (PCIe)
 ```
 
-One mixed 16/32-bit LX Physical Device Driver (`system os2v2 physdevice`), character device `WRND32$` (preceded by an internal `QCAHLP$` helper header used only during `CONFIG.SYS` `CMD_INIT` to bounce from Ring 3 to Ring 0, following `iwlwifi` `exp/mixed-16-32`, `uniaud32`, and the OS/2 MultiMac drivers). All 16-bit OS/2 and NDIS 2.0.1 entry points live in a ~4 KB `DATA16`/`CODE16` shim; all OS/2 plumbing and `ath/*.c` run as flat 32-bit Ring-0 code (`CODE32`/`DGROUP`, permanently locked with `KernVMLock`) with no 64 KB segment limit.
+One mixed 16/32-bit LX Physical Device Driver (`system os2v2 physdevice`), character device `WRND32$` (preceded by an internal `ATHHLP$` helper header used only during `CONFIG.SYS` `CMD_INIT` to bounce from Ring 3 to Ring 0, following `iwlwifi` `exp/mixed-16-32`, `uniaud32`, and the OS/2 MultiMac drivers). All 16-bit OS/2 and NDIS 2.0.1 entry points live in a ~4 KB `DATA16`/`CODE16` shim; all OS/2 plumbing and `ath/*.c` run as flat 32-bit Ring-0 code (`CODE32`/`DGROUP`, permanently locked with `KernVMLock`) with no 64 KB segment limit.
 
 ## 2. Source map
 
 | File | Role | Origin |
 |---|---|---|
 | `os2/segments.inc`, `os2/kee.h` | 4-object LX `PHYSDEVICE` segment layout; self-contained KEE32 ordinal declarations (no IBM DDK) | `iwlwifi` `exp/mixed-16-32` / `uniaud32` / MultiMac |
-| `os2/startup16.asm`, `os2/ndis16.asm`, `os2/rt32.asm`, `os2/end16.asm` | 16-bit device headers (`QCAHLP$` -> `WRND32$`), Ring-3 INIT helper, 16-bit NDIS 2.0.1 tables & FAR PASCAL stubs/trampolines, SMP-safe stack-local 16<->32 thunks, `DevHlp` trampoline, 32-bit SMP/port/copy helpers, resident/lock end markers | `iwlwifi` `exp/mixed-16-32` (WASM) |
+| `os2/startup16.asm`, `os2/ndis16.asm`, `os2/rt32.asm`, `os2/end16.asm` | 16-bit device headers (`ATHHLP$` -> `WRND32$`), Ring-3 INIT helper, 16-bit NDIS 2.0.1 tables & FAR PASCAL stubs/trampolines, SMP-safe stack-local 16<->32 thunks, `DevHlp` trampoline, 32-bit SMP/port/copy helpers, resident/lock end markers | `iwlwifi` `exp/mixed-16-32` (WASM) |
 | `os2/strat.c`, `os2/ndis.c/.h`, `os2/genmac.c` | 32-bit strategy routine, Ring-0 INIT + `KernVMLock`, `_KernSISData` clock; 32-bit NDIS 2.0.1 MAC + `PROTOCOL.INI` parser; GenMAC OIDs (`KernCopyIn`/`KernCopyOut`) | ported to flat 32-bit |
 | `os2/pci.c` | PCI configuration (mechanism #1), single flat 2 MB BAR0 `KernVMAlloc(KEE_VMA_PHYS)` mapping, IRQ entry, serialized 16-bit DevHlp context hook | ported to flat 32-bit |
 | `os2/mem.c` | flat 32-bit DMA chunks (`KernVMAlloc` + `KernLinToPageList`), `dma_big_alloc`/`free`, `phys_ioremap`/`iounmap`, flat 4 MB firmware blobs, 5 GDT selectors for NDIS 16-bit interop | ported to flat 32-bit |

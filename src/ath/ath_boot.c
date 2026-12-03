@@ -8,7 +8,7 @@
  * init_uart). The PLL setup and the diagnostic-window firmware download that ath10k uses on hw3.2 are
  * speed-ups with a BMI fallback in Linux; this driver always uses BMI (slower, the same result).
  */
-#include "qca.h"
+#include "ath10k.h"
 
 USHORT g_hw_ready, g_hw_failed, g_hw_state;
 ULONG  g_chip_id, g_target_ver;

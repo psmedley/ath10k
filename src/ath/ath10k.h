@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * QCA6174 - Qualcomm Atheros QCA6174/QCA9377 PCIe WiFi driver for OS/2 and ArcaOS
+ * ath10k for OS/2 and ArcaOS - Qualcomm Atheros ath10k PCIe WiFi driver (QCA6174, QCA9377)
  * (mixed 16/32-bit LX PHYSDEVICE: GenMAC + NDIS 2.0.1)
  *
- * qca.h - definitions shared by every module of the driver.
+ * ath10k.h - definitions shared by every module of the driver.
  *
  * The chip side is a port of the Linux ath10k driver (drivers/net/wireless/ath/ath10k, ISC licence):
  * register addresses and sequences come from pci.c, ce.c, hw.c/hw.h, bmi.c, htc.c, core.c, wmi-tlv.c.
@@ -15,12 +15,12 @@
 
 #include "os2dd.h"
 
-#define DRV_NAME        "QCA6174"
+#define DRV_NAME        "ATH10K"
 #define DRV_VERSION     "0.0.2"
 #define DRV_BUILD       "mixed16/32"
-#define DRV_NIF         "QCA6174_NIF"
-#define DRV_NIF_LC      "qca6174_nif"
-#define DRV_NIF_FILE    "QCA6174.NIF"
+#define DRV_NIF         "ATH10K_NIF"
+#define DRV_NIF_LC      "ath10k_nif"
+#define DRV_NIF_FILE    "ATH10K.NIF"
 
 #ifndef TRACE
 #define TRACE 1                         /* 1: progress markers and errors on COM1                         */
@@ -42,7 +42,7 @@ void   th8(UCHAR b);
 void   th16(USHORT w);
 void   th32(ULONG v);
 void   tnl(void);
-void   qc_err(const char *what, ULONG v);    /* "QCA6174: <what> <v>" on COM1, remembered for status */
+void   qc_err(const char *what, ULONG v);    /* "ATH10K: <what> <v>" on COM1, remembered for status */
 extern ULONG g_last_err;
 extern char *g_last_err_txt;
 

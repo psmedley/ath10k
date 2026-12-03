@@ -8,7 +8,7 @@
  * Only the WMI control endpoint uses credit flow control; it gets all of the target's transmit credits
  * (ath10k_htc_get_credit_allocation), and credit reports come back in message trailers.
  */
-#include "qca.h"
+#include "ath10k.h"
 
 #define HTC_FLAG_NEED_CREDIT_UPDATE 0x01
 #define HTC_FLAG_TRAILER_PRESENT    0x02

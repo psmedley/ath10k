@@ -3,16 +3,16 @@
  * strat.c - 32-bit strategy routine, Ring-0 INIT, KernVMLock segment locking, and clock.
  *
  * Boot flow (mixed 16/32-bit LX PHYSDEVICE):
- *   1. QCAHLP$ CMD_INIT (Ring 3, startup16.asm) saves DevHelpInit.
- *   2. WRND32$ CMD_INIT (Ring 3, startup16.asm) opens QCAHLP$ -> Ring 0 -> rt_init32().
+ *   1. ATHHLP$ CMD_INIT (Ring 3, startup16.asm) saves DevHelpInit.
+ *   2. WRND32$ CMD_INIT (Ring 3, startup16.asm) opens ATHHLP$ -> Ring 0 -> rt_init32().
  *      rt_init32() locks CODE32/DGROUP with KernVMLock, parses switches, runs mem_init()
  *      and pci_find().
  *   3. Back in Ring 3, startup16.asm registers with \DEV\PROTMAN$, reads \IBMCOM\PROTOCOL.INI
- *      in 256-byte chunks fed via QCAHLP$ IOCtl -> ndis_pi_feed(), then closes QCAHLP$ ->
+ *      in 256-byte chunks fed via ATHHLP$ IOCtl -> ndis_pi_feed(), then closes ATHHLP$ ->
  *      rt_init32_done() builds the /V boot banner in g_init16->msg_buf.
  *   4. Back in Ring 3, startup16.asm prints msg_buf via DosWrite(1, ...) and finishes INIT.
  */
-#include "qca.h"
+#include "ath10k.h"
 #include "ndis.h"
 
 INIT16_SHARED *g_init16;
@@ -187,7 +187,7 @@ void __cdecl rt_init32(FARPTR16 rp_fp16, USHORT data16_sel, USHORT off_init16, U
    if (STOP_HERE(4)) { g_init16->init_stop = 4; return; }
 }
 
-/* ---- Ring-0 INIT phase 2 (called from QCAHLP$ CMD_CLOSE after PROTMAN$/PROTOCOL.INI) - */
+/* ---- Ring-0 INIT phase 2 (called from ATHHLP$ CMD_CLOSE after PROTMAN$/PROTOCOL.INI) - */
 void __cdecl rt_init32_done(void)
 {
    USHORT nrc;
@@ -210,7 +210,7 @@ void __cdecl rt_init32_done(void)
    if (g_opt_bad)
       say(DRV_NAME ": warning - unknown option ignored (valid: /V /Q /W /B /S1../S9 /AA).");
    if (g_opt_v) {
-      say(DRV_NAME ": Qualcomm Atheros QCA6174/QCA9377 (mixed 16/32) PCIe WLAN driver for OS/2.");
+      say(DRV_NAME ": Qualcomm Atheros ath10k (QCA6174/QCA9377, mixed 16/32) PCIe WLAN driver for OS/2.");
       say(DRV_NAME ": Version " DRV_VERSION "  Build " DRV_BUILD "  Date " __DATE__ " " __TIME__ ".");
       say(nrc == 0 ? DRV_NAME ": NDIS MAC registered with the Protocol Manager."
                    : DRV_NAME ": NDIS MAC not registered (no [" DRV_NIF "] in PROTOCOL.INI?).");

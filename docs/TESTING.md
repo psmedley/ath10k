@@ -9,12 +9,12 @@ remove GenMAC / other `WRND32$` drivers first.
 
 ## 1. Load
 
-`DEVICE=C:\IBMCOM\MACS\QCA6174.OS2 /V`. Expected on screen and COM1:
+`DEVICE=C:\IBMCOM\MACS\ATH10K.OS2 /V`. Expected on screen and COM1:
 
 ```
 I0 I1 I2 I3
-QCA6174: Qualcomm Atheros QCA6174 802.11ac PCIe WLAN driver for OS/2.
-QCA6174: NDIS MAC registered with the Protocol Manager.
+ATH10K: Qualcomm Atheros ath10k (QCA6174/QCA9377) PCIe WLAN driver for OS/2.
+ATH10K: NDIS MAC registered with the Protocol Manager.
 ```
 
 `copy \DEV\WRND32$ con` then shows `PCI=`, the vendor/device/subsystem ids, `REV=32` for the card in
@@ -24,8 +24,8 @@ question (hw3.2), the IRQ and BAR0. If the driver refuses to load, the message s
 ## 2. Firmware upload
 
 ```
-copy /b C:\IBMCOM\MACS\QCA6174\firmware-6.bin \DEV\WRND32$
-copy /b C:\IBMCOM\MACS\QCA6174\board-2.bin \DEV\WRND32$
+copy /b C:\IBMCOM\MACS\ATH10K\firmware-6.bin \DEV\WRND32$
+copy /b C:\IBMCOM\MACS\ATH10K\board-2.bin \DEV\WRND32$
 copy \DEV\WRND32$ con
 ```
 
@@ -33,7 +33,7 @@ COM1: `[fw 000xxxxx loaded]`, `[board 000xxxxx loaded]`. The status shows both l
 
 ## 3. Bring-up
 
-`echo up > \DEV\WRND32$`. COM1 shows `[up]`, then `[ready]`, or `[QCA6174: <what failed> <value>]`. The
+`echo up > \DEV\WRND32$`. COM1 shows `[up]`, then `[ready]`, or `[ATH10K: <what failed> <value>]`. The
 status text gives `STATE=` (the step reached, see ARCHITECTURE.md section 5), `CHIP=`, `TARGET=`
 (`05030000` expected for hw3.2), `FWVER=`, `BOARDNAME=`, `MAC=`.
 
@@ -89,7 +89,7 @@ are visible as `JFAIL`; a handshake that never completes with `RXFRM` stuck at 0
 
 The driver can report how far INIT got by beeping, and can stop INIT early so the boot gets past the hang.
 
-**Beeps.** Add `/B` to the `DEVICE=` line: `DEVICE=C:\IBMCOM\MACS\QCA6174.OS2 /B`. At each step the driver sounds
+**Beeps.** Add `/B` to the `DEVICE=` line: `DEVICE=C:\IBMCOM\MACS\ATH10K.OS2 /B`. At each step the driver sounds
 that many short beeps (1 kHz) and then pauses; count the LAST group before the machine stops:
 
 | beeps | step reached |
@@ -110,7 +110,7 @@ mapping). No beep at all means the driver never reached its INIT (a problem with
 The same step numbers are written to COM1 as `[S3]`. The beeps need a working PC speaker; some laptops mute it.
 
 **Stop early.** `/S1` ... `/S9` end INIT successfully right after that step and skip the rest, so the boot
-continues: `DEVICE=C:\IBMCOM\MACS\QCA6174.OS2 /S3` does the first three steps only. The smallest n for which the
+continues: `DEVICE=C:\IBMCOM\MACS\ATH10K.OS2 /S3` does the first three steps only. The smallest n for which the
 boot hangs again shows the step that hangs (`/S1` should boot; if even that hangs, it is the module or its
 header). Combine with `/B` to hear the steps.
 
@@ -146,9 +146,9 @@ domain keeps the firmware from scanning them.
 
 The monitor finds a GenMAC adapter through `PROTOCOL.INI` and the NIF file, then talks to `\DEV\WRND32$`. Check, in order:
 
-1. `C:\IBMCOM\MACS\QCA6174.NIF` exists (or the adapter was installed through Network Adapters and Support).
-2. `C:\IBMCOM\PROTOCOL.INI` has `QCA6174_NIF = QCA6174.NIF` in `[IBMLXCFG]`, a `[QCA6174_NIF]` section with
-   `DriverName = WRND32$`, and `QCA6174_NIF` in the `Bindings` line of `[TCPIP_NIF]`. The adapter name the monitor
+1. `C:\IBMCOM\MACS\ATH10K.NIF` exists (or the adapter was installed through Network Adapters and Support).
+2. `C:\IBMCOM\PROTOCOL.INI` has `ATH10K_NIF = ATH10K.NIF` in `[IBMLXCFG]`, a `[ATH10K_NIF]` section with
+   `DriverName = WRND32$`, and `ATH10K_NIF` in the `Bindings` line of `[TCPIP_NIF]`. The adapter name the monitor
    and the supplicant use is `lanN`, N = the position in that `Bindings` list counting from 0 (`LANNUM=` in the
    status text is what the driver derived from the file).
 3. The driver is loaded (`copy \DEV\WRND32$ con` works) and no other driver uses `WRND32$`.
@@ -162,19 +162,19 @@ The monitor finds a GenMAC adapter through `PROTOCOL.INI` and the NIF file, then
 ## 12. NETADDRESS (IP over NDIS)
 
 TCP/IP copies the adapter MAC when it binds at boot, before the firmware is up. Without
-`NETADDRESS = "xxxxxxxxxxxx"` under `[QCA6174_NIF]` in PROTOCOL.INI the stack uses 00:00:00:00:00:00 and
+`NETADDRESS = "xxxxxxxxxxxx"` under `[ATH10K_NIF]` in PROTOCOL.INI the stack uses 00:00:00:00:00:00 and
 neither ARP nor ping work. The status text shows `MAC=` (in use) and `FWMAC=` (chip); use the `FWMAC` value.
 
-The adapter now starts automatically when the second firmware file is copied. If the firmware copy runs
-before the network is bound (STARTUP.CMD before NETBIND), `NETADDRESS` is no longer needed; the status text
-says `(firmware)` next to `MAC=` and `ndis_set_mac` hands the chip's address to the stack. If the stack still
-binds first, keep `NETADDRESS`.
+The adapter starts automatically when the second firmware file is copied, but on the machines tested the stack has
+bound long before STARTUP.CMD runs, so `NETADDRESS` is needed on every machine (see the helper below). Also copy the firmware
+**before** the supplicant or the Wireless LAN Monitor starts: otherwise the supplicant reads MAC 00:00:00:00:00:00 and the
+4-way handshake fails (seen on a QCA9377, issue #1).
 
 ### NETADDRESS helper
 
 The stack binds before STARTUP.CMD can load the firmware, so the real MAC cannot reach it at bind time
-(the driver can't touch the card during boot). Run `install\QCMAC.CMD` once after the adapter is READY: it reads
-`FWMAC=` from the status text and writes `NETADDRESS` into `[QCA6174_NIF]` (a `.bak` copy is made). Reboot afterwards.
+(the driver can't touch the card during boot). Run `install\ATHMAC.CMD` once after the adapter is READY: it reads
+`FWMAC=` from the status text and writes `NETADDRESS` into `[ATH10K_NIF]` (a `.bak` copy is made). Reboot afterwards.
 
 ## 13. HT20 (speed)
 
@@ -198,20 +198,20 @@ STA channel width) and VHT operation (channel width, centre segment index). At j
 
 Status text: `WIDTH=80 MAX=2 SCO=1 CC0=..` (hex centre index), then `HT=on ...`.
 
-If the join fails or traffic stops with the wider channel, set `MAXWIDTH = 20` (or `40`) under `[QCA6174_NIF]` in
+If the join fails or traffic stops with the wider channel, set `MAXWIDTH = 20` (or `40`) under `[ATH10K_NIF]` in
 PROTOCOL.INI, reboot, and send the status text of both runs. A VHT station must receive 80 MHz frames, so 80 MHz is
 never advertised without the vdev actually running on the 80 MHz channel.
 
 ### Pinning the channel / width for comparisons
 
-`[QCA6174_NIF]` in PROTOCOL.INI: `CHANNEL = 136` joins only an access point whose primary channel is 136 (the status
+`[ATH10K_NIF]` in PROTOCOL.INI: `CHANNEL = 136` joins only an access point whose primary channel is 136 (the status
 text shows `FORCECH=88`, hex); `MAXWIDTH = 20|40|80` limits the width. Use both to compare widths on the same AP.
 
 ### Duplicate frames on one access point (DEDUP)
 
 On one AP (channel 149, EAP770) 63% of the TCP data arrived twice: identical IP header (same IP id) and TCP sequence,
 different 802.11 sequence numbers (RXTRACE in the status text), so the AP or the network behind it sends the copies.
-`DEDUP = 1` under `[QCA6174_NIF]` makes the driver drop an IPv4 frame identical to one of the last 64 delivered (header +
+`DEDUP = 1` under `[ATH10K_NIF]` makes the driver drop an IPv4 frame identical to one of the last 64 delivered (header +
 first 8 payload bytes; a real TCP retransmission has a new IP id and passes). The status text shows `DEDUP=1 dropped=...`.
 It is a workaround: the cause (AP or wired side) still needs finding, e.g. a capture on the server during a download.
 
@@ -245,3 +245,31 @@ How to test: download from the server's LAN IP on the usual channel (`CHANNEL = 
 speed and the status text. Expect: speed above the previous ~8.5 MB/s, `frames/batches` well above 1, `HOOKMS` lower per MB.
 If anything breaks (no traffic, traps, corrupt downloads), say which commit you tested; `git checkout e0046f1~1` etc. gives
 the build before each step.
+
+## 17. The MAC address: why it needs a script (results of the boot-time experiments)
+
+The chip's address is only known once the firmware runs, after the protocol stack has bound. Tried and dropped:
+
+* Saving the status text at one boot and reading it at the next (works in principle, replaced by the simpler
+  `install\ATHMAC.CMD` / `NETADDRESS` method).
+* Loading the firmware inside the driver at boot (CONFIG.SYS /F and /G switches, since removed), on a Dell Latitude with
+  ArcaOS 5.x SMP: at INIT a DMA chunk can be mapped, written and read back, but the machine then hangs later in the boot;
+  at INITCOMPLETE DMA memory is fine to write but opening/reading a file hangs the machine. File reads only work at INIT
+  and 1.3 MB of memory is only writable later, so the firmware cannot be loaded by the driver itself.
+* An early version of the probe wrote one byte past the selector limit (TRAP 000D); that was a bug in the probe, not the
+  system.
+
+The supported way is `install\ATHMAC.CMD` (writes `NETADDRESS` into PROTOCOL.INI once, then reboot) or setting
+`NETADDRESS = "xxxxxxxxxxxx"` under `[ATH10K_NIF]` by hand, the address being `FWMAC=` in the status text.
+
+## 19. Hardware reports
+
+| Card | Machine | Result |
+|---|---|---|
+| QCA6174 `168C:003E` | Dell Latitude 7390 2-in-1, ArcaOS | scan, WPA2-PSK join, DHCP and static IP; HT20/HT40/VHT80; up to 8.5 MB/s on 5 GHz |
+| QCA9377 `168C:0042` rev 30h (hw1.0) | Lenovo Miix 510-12ISK, ArcaOS SMP (issue #1, `d344606`) | works with no source change: scan on 2.4 and 5 GHz, WPA2-PSK join with `wpa_supplicant` 2.10, DHCP, ping, ssh; 1 chain; about 2.5-3 MB/s on a strong link (the test crossed the air twice), 0.75 MB/s at -82 dBm; no RX/TX drops |
+
+Seen on the QCA9377: `CHANNEL = n` in PROTOCOL.INI moves the join to another band, while `wpa_cli` `freq_list` / `bssid` did not
+(the driver picks the strongest AP with the matching SSID); three ping replies of 99-186 ms once, right after unplugging
+Ethernet (not reproduced). Not tested: soak, repeated reboots, wired server, WPA3-only SSIDs, roaming. No SAE: WPA3-only
+networks do not work; a WPA3 transition-mode SSID joins as WPA2-PSK.

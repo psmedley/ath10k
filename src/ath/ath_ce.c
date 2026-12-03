@@ -15,7 +15,7 @@
  *   5   -      overridden to nothing for QCA6174 (ath10k_pci_override_ce_config)
  *   7   both   2 x 2048   diagnostic window (polled)
  */
-#include "qca.h"
+#include "ath10k.h"
 
 /* qcax_ce_regs */
 #define SR_BASE_ADDR    0x00

@@ -3,7 +3,7 @@
  * kee.h - Self-contained OS/2 Kernel Execution Environment (KEE32) declarations.
  *
  * No IBM DDK headers or implib are required: all KEE ordinals are imported directly
- * in qca6174.lnk, and __syscall (__System) produces undecorated symbol names matching
+ * in ath10k.lnk, and __syscall (__System) produces undecorated symbol names matching
  * those imports under Open Watcom wcc386.
  */
 #ifndef QCA_KEE_H
@@ -55,7 +55,7 @@ typedef struct {
 } KEEVMPageList;
 #pragma pack(pop)
 
-/* KEE ordinals imported via qca6174.lnk */
+/* KEE ordinals imported via ath10k.lnk */
 extern APIRET __syscall KernBlock(unsigned long id, unsigned long timeout, unsigned long flags,
                                   void *ptr, unsigned long *retdata);
 extern APIRET __syscall KernWakeup(unsigned long id, unsigned long flags, unsigned long *ptr,

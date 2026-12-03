@@ -8,12 +8,12 @@ AFLAGS = -5p -bt=os2 -zq -i=os2
 ASM    = startup16 ndis16 rt32 end16
 OS2C   = strat pci mem ndis genmac dbg
 ATHC   = ath_fw ath_ce ath_boot ath_htc ath_wmi ath_htt ath_sta
-HDRS   = os2/kee.h os2/os2dd.h os2/ndis.h ath/qca.h
+HDRS   = os2/kee.h os2/os2dd.h os2/ndis.h ath/ath10k.h
 
 OBJS   = $(addprefix obj/,$(addsuffix .obj,$(ASM) $(OS2C) $(ATHC)))
 
-QCA6174.OS2: obj $(OBJS) qca6174.lnk
-	wlink @qca6174.lnk
+ATH10K.OS2: obj $(OBJS) ath10k.lnk
+	wlink @ath10k.lnk
 
 obj:
 	mkdir -p obj
@@ -28,6 +28,6 @@ obj/%.obj: ath/%.c $(HDRS)
 	wcc386 $(CFLAGS) -fo=$@ $<
 
 clean:
-	rm -rf obj QCA6174.OS2 QCA6174.map
+	rm -rf obj ATH10K.OS2 ATH10K.map
 
 .PHONY: clean

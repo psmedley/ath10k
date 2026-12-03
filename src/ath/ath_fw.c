@@ -10,7 +10,7 @@
  *                   a list of sub-elements NAME (0) and DATA (1); the DATA following a NAME equal to the
  *                   board name is the board data.
  */
-#include "qca.h"
+#include "ath10k.h"
 
 #define FW_IE_FW_VERSION        0
 #define FW_IE_TIMESTAMP         1
