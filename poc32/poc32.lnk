@@ -1,5 +1,0 @@
-format os2 lx phys
-name POC32.SYS
-option quiet,map=POC32.map,verbose,caseexact,nodefaultlibs,internalrelocs
-file hdr16.obj
-file core32.obj

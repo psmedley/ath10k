@@ -1,22 +1,33 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# Cross build on Linux with Open Watcom 2.0 (binl64 on PATH, WATCOM set) and NASM:  make
-# On OS/2 use build.cmd (same flags).
-CFLAGS = -bt=os2 -2 -obilmr -s -ze -zl -zq -zff -zgf -ms -wx -zp1 -zu -j
-ASM    = qc_hdr qc_lib qc_ndisx qc_end
-CSRC   = qc_strat qc_pci qc_mem qc_fw ath_ce ath_boot ath_htc ath_wmi ath_htt ath_sta qc_ndis qc_nic qc_dbg
-OBJS   = $(addsuffix .obj,$(ASM) $(CSRC))
-HDRS   = qca.h qc_os2dd.h qc_ndis.h
+# Mixed 16/32-bit LX PHYSDEVICE build with Open Watcom 2.0 (wcc386, wasm, wlink).
+# Cross build on Linux (binl64 on PATH, WATCOM set):  make
+# Native build on OS/2 / ArcaOS:  build.cmd
+CFLAGS = -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=ath
+AFLAGS = -5p -bt=os2 -zq -i=os2
 
-QCA6174.OS2: $(OBJS) qca6174.lnk
-	wlink @qca6174.lnk
+ASM    = startup16 ndis16 rt32 end16
+OS2C   = strat pci mem ndis genmac dbg
+ATHC   = ath_fw ath_ce ath_boot ath_htc ath_wmi ath_htt ath_sta
+HDRS   = os2/kee.h os2/os2dd.h os2/ndis.h ath/ath10k.h
 
-%.obj: %.asm
-	nasm -f obj $< -o $@
+OBJS   = $(addprefix obj/,$(addsuffix .obj,$(ASM) $(OS2C) $(ATHC)))
 
-%.obj: %.c $(HDRS)
-	wcc $(CFLAGS) -fo=$@ $<
+ATH10K.OS2: obj $(OBJS) ath10k.lnk
+	wlink @ath10k.lnk
+
+obj:
+	mkdir -p obj
+
+obj/%.obj: os2/%.asm os2/segments.inc
+	wasm $(AFLAGS) -fo=$@ $<
+
+obj/%.obj: os2/%.c $(HDRS)
+	wcc386 $(CFLAGS) -fo=$@ $<
+
+obj/%.obj: ath/%.c $(HDRS)
+	wcc386 $(CFLAGS) -fo=$@ $<
 
 clean:
-	rm -f *.obj *.err QCA6174.OS2 QCA6174.map
+	rm -rf obj ATH10K.OS2 ATH10K.map
 
 .PHONY: clean

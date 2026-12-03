@@ -1,6 +1,0 @@
-format os2 lx phys
-name POC32W.SYS
-option quiet,map=POC32W.map,verbose,caseexact,nodefaultlibs
-import DOSWRITE DOSCALLS.138
-file hdr16w.obj
-file core32w.obj
