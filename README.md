@@ -1,4 +1,4 @@
-# ath10k for OS/2 and ArcaOS
+# Ath10k wifi drivers for OS/2 and ArcaOS
 
 A native driver for Qualcomm Atheros **ath10k**-family PCIe 802.11ac WiFi adapters on OS/2 and ArcaOS. It is a port of the Linux ath10k driver;
 the chips below are the ones supported so far, and more ath10k chips are planned:
