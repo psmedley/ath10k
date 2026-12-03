@@ -1,6 +1,6 @@
-# QCA6174 for OS/2 and ArcaOS
+# Ath10k wifi drivers for OS/2 and ArcaOS
 
-A native driver for the **Qualcomm Atheros QCA6174 802.11ac PCIe WiFi adapter** (`168C:003E`, the chip in
+A native driver for the **Qualcomm Atheros ath10k chipset 802.11ac PCIe WiFi adapter** (`168C:003E`, the chip in
 the Killer 1525/1535, Dell DW1820 and many laptop M.2 cards) for OS/2 and ArcaOS. It has the same shape as
 the OS2World [RTL88EU / RTL8821AU drivers](https://github.com/OS2World/DRV-NET-RTLUSBWifi), whose OS/2
 plumbing it reuses:
