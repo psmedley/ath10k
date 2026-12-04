@@ -56,6 +56,8 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 | `NETADDRESS = "xxxxxxxxxxxx"` | The adapter's MAC address (12 hex digits). Needed, see Install step 6. |
 | `CHANNEL = n` | Join only an access point whose primary channel is `n` (for example to prefer 5 GHz). |
 | `MAXWIDTH = 20 \| 40 \| 80` | Widest channel to use (default 80). |
+| `MSI = 0` | Do not use an MSI interrupt. By default the driver asks ACPI.PSD (`ACPICA$`) for one MSI vector and falls back to the legacy PCI line if that fails. |
+| `RM = 0` | Do not register the driver and adapter with the Resource Manager (`RESMGR$`). |
 | `DEDUP = ON` | Drop IPv4 frames identical to one of the last 64 delivered (works around networks that deliver every packet twice). Off by default. |
 
 ## Upgrading from the old QCA6174 name

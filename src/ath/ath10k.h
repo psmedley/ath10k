@@ -59,7 +59,14 @@ void   qc_msleep(USHORT ms);            /* task time only: KernBlock with a time
 #define QCA9377_DEV_ID  0x0042                          /* QCA9377 1.0 / 1.1 (1x1), same TLV firmware family */
 extern USHORT g_pci_bdf;                 /* bus << 8 | dev << 3 | fn, 0xFFFF = not found          */
 extern USHORT g_pci_ven, g_pci_dev, g_pci_subven, g_pci_subdev;
-extern UCHAR  g_pci_rev, g_pci_irq;
+extern UCHAR  g_pci_rev, g_pci_irq, g_pci_pin;
+extern UCHAR  g_msi, g_msi_irq, g_nomsi, g_norm;   /* MSI via ACPI.PSD; PROTOCOL.INI MSI = 0 / RM = 0 turn MSI / the Resource Manager off */
+extern USHORT g_psd_attach_rc, g_msi_stage, g_msi_sirq, g_irq_calls, g_msi_ar, g_rm_stage;
+extern long   g_msi_rc, g_rm_rc, g_rm_irq_rc;
+extern ULONG  g_psd_tbl;
+void   msi_init(void);                   /* INIT: locate ACPICA$ (ACPI.PSD) for MSI allocation   */
+void   rm_register(void);                /* register driver + adapter with RESMGR$               */
+void   rm_irq_register(UCHAR level, UCHAR shared);
 extern ULONG  g_bar0;                    /* physical address of BAR0                              */
 extern ULONG  g_bar_len;
 int    pci_find(void);                   /* 0 = found QCA6174 or QCA9377                          */

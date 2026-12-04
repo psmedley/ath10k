@@ -281,7 +281,10 @@ static void build_status(void)
    for (i = 0; i < 6; i++) { ph(g_wmi_mac[i], 2); if (i < 5) ps(":"); }
    nl();
    ps("NETS="); ph(g_nnet, 4); ps(" IRQS="); ph(g_irq_count, 8); ps(" SPUR="); ph(g_irq_spurious, 4);
-   ps(" HOOK="); ph(g_hook_runs, 8); ps(" SVC="); ph(g_svc_runs, 8); ps(" WMIEV="); ph(g_wmi_events, 4);
+   ps(" MSI="); ph(g_msi, 1); ps("/"); ph(g_msi_irq, 2); ps("/stage"); ph(g_msi_stage, 1); ps("/att"); ph(g_psd_attach_rc, 4);
+   ps("/rc"); ph((ULONG)g_msi_rc, 8); ps("/sirq"); ph(g_msi_sirq, 4); ps("/calls"); ph(g_irq_calls, 2); ps("/ar"); ph(g_msi_ar, 4);
+   ps(" RM=stage"); ph(g_rm_stage, 1); ps("/"); ph((ULONG)g_rm_rc, 4); ps("/irq"); ph((ULONG)g_rm_irq_rc, 4); ps(" PIN="); ph(g_pci_pin, 1); nl();
+   ps("HOOK="); ph(g_hook_runs, 8); ps(" SVC="); ph(g_svc_runs, 8); ps(" WMIEV="); ph(g_wmi_events, 4);
    ps(" MGMTRX="); ph(g_mgmt_rx, 4); ps(" HTCDROP="); ph(g_htc_drops, 4); nl();
    ps("SCANCH="); ph(g_scan_visit[2], 4); ph(g_scan_visit[1], 4); ph(g_scan_visit[0], 4);
    ps(" SCEV="); ph(g_scan_events, 4); ps(" LASTTYPE="); ph(g_scan_last_type, 4); nl();

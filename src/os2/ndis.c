@@ -511,6 +511,16 @@ static void pi_line(char *l)
          g_maxw = (UCHAR)(w >= 80 ? 2 : (w >= 40 ? 1 : 0));
          return;
       }
+      if (eqn(k, (USHORT)(e - k), "rm")) {
+         for (v = p + 1; *v && (*v < '0' || *v > '9'); v++) ;
+         g_norm = (UCHAR)(*v == '0' ? 1 : 0);
+         return;
+      }
+      if (eqn(k, (USHORT)(e - k), "msi")) {
+         for (v = p + 1; *v && (*v < '0' || *v > '9'); v++) ;
+         g_nomsi = (UCHAR)(*v == '0' ? 1 : 0);
+         return;
+      }
       if (eqn(k, (USHORT)(e - k), "dedup")) {
          for (v = p + 1; *v == ' ' || *v == '\t'; v++)
             ;
