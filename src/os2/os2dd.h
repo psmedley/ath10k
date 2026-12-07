@@ -98,15 +98,25 @@ typedef struct {
 #define INIT16_GDT_MAX  16
 #define INIT16_PBUF_SZ  256
 #define INIT16_MBUF_SZ  1024
+#define INIT16_FBUF_SZ  4096
 typedef struct {
    USHORT init_rc;
    USHORT init_stop;
    USHORT ndis_reg_rc;
    USHORT proto_len;
    USHORT msg_len;
+   USHORT opt_f;                /* out from INIT32_: 0=off, 1=/F1, 2=/F2, 3=/F3         */
+   USHORT fw_kind;              /* in to FW_FEED32_: 1=firmware-6.bin, 2=board-2.bin    */
+   USHORT fw_len;               /* in to FW_FEED32_: 0xFFFF=begin, 1..4096=data, 0=eof  */
+   USHORT fw_rc;                /* out from FW_FEED32_: 0=ok, non-zero=error            */
+   USHORT fw_open_rc;           /* in to INIT32_DONE_: DOSOPEN rc for firmware-6.bin    */
+   USHORT fw_err;               /* in to INIT32_DONE_: read/alloc rc for firmware-6.bin */
+   USHORT bd_open_rc;           /* in to INIT32_DONE_: DOSOPEN rc for board-2.bin       */
+   USHORT bd_err;               /* in to INIT32_DONE_: read/alloc rc for board-2.bin    */
    USHORT gdt_sels[INIT16_GDT_MAX];
    char   proto_buf[INIT16_PBUF_SZ];
    char   msg_buf[INIT16_MBUF_SZ];
+   UCHAR  fw_buf[INIT16_FBUF_SZ];
 } INIT16_SHARED;
 
 #pragma pack(pop)

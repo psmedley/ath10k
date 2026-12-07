@@ -471,6 +471,7 @@ void qc_genmac_ioctl(RP_GENIOCTL *rp)
       if (!g_hw_ready && !g_hw_failed && g_fwblob.done && g_bdblob.done)
          ath_up();
       if (g_hw_ready) {
+         ath_enable_irq();
          ath_service();
          sta_poll();
          if (g_pj && !g_scanning && (long)(qc_ms() - g_pj_due) >= 0L) {

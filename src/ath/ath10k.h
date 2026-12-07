@@ -119,6 +119,7 @@ typedef struct {
 } BLOB;
 extern BLOB g_fwblob, g_bdblob;
 int    blob_write(BLOB *b, ULONG src_phys, USHORT n);   /* append n bytes from physical src; 0 = ok */
+int    blob_write_flat(BLOB *b, const UCHAR *src, USHORT n); /* append n bytes from flat src; 0 = ok */
 int    blob_read(BLOB *b, ULONG off, UCHAR *dst, USHORT n);   /* 0 = ok                           */
 ULONG  blob_rd32(BLOB *b, ULONG off);
 void   blob_reset(BLOB *b);
@@ -232,13 +233,18 @@ extern int g_diag_rc;
 int    diag_wr32(ULONG addr, ULONG v);
 
 /* ---- chip bring-up, BMI (ath/ath_boot.c) ------------------------------------------------------- */
-extern USHORT g_hw_ready, g_hw_failed, g_hw_state;
+extern USHORT g_hw_ready, g_hw_failed, g_hw_state, g_irq_pending;
 extern ULONG  g_chip_id, g_target_ver;
 extern USHORT g_num_rf;                       /* RF chains reported by firmware (WMI svc ready)   */
 extern UCHAR  g_mymac[6];
 extern UCHAR  g_cfgmac;
 extern UCHAR  g_wmi_mac[6];
+extern UCHAR  g_boot_mac_set;
+extern USHORT g_boot_f, g_boot_fw_open, g_boot_fw_err, g_boot_bd_open, g_boot_bd_err, g_boot_up_rc;
+extern ULONG  g_boot_fw_len, g_boot_bd_len;
 int    ath_up(void);                          /* full bring-up; 0 = ready                         */
+int    ath_up_polled(void);                   /* bring-up polled (defer IRQ/ctxhook; for /F2)     */
+void   ath_enable_irq(void);                  /* attach IRQ/ctxhook after polled boot (nic_lock)  */
 void   ath_down(void);
 ULONG  bmi_rd32(USHORT hi_item);              /* g_bmi_rc = 0 when read                           */
 extern int g_bmi_rc;

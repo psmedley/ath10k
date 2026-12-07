@@ -81,6 +81,8 @@ static void run_cmd(void)
 {
    char *c = g_cmd;
 
+   if (g_hw_ready)
+      ath_enable_irq();
    while (*c == ' ') c++;
    if (c[0] == 'u' && c[1] == 'p') {
       if (!g_hw_ready) { g_hw_failed = 0; ath_up(); }
@@ -269,6 +271,16 @@ static void build_status(void)
    ps(" REV="); ph(g_pci_rev, 2); ps(" IRQ="); ph(g_pci_irq, 2); ps(" BAR0="); ph(g_bar0, 8); nl();
    ps("FW="); ph(g_fwblob.len, 8); ps(g_fwblob.done ? " loaded" : " missing");
    ps(" BOARD="); ph(g_bdblob.len, 8); ps(g_bdblob.done ? " loaded" : " missing"); nl();
+   ps("BOOTFW=");
+   if (!g_boot_f) {
+      ps("off");
+   } else {
+      ph(g_boot_f, 1);
+      ps(" fw="); ph(g_boot_fw_open, 4); ps("/"); ph(g_boot_fw_err, 4); ps("/"); ph(g_boot_fw_len, 8);
+      ps(" bd="); ph(g_boot_bd_open, 4); ps("/"); ph(g_boot_bd_err, 4); ps("/"); ph(g_boot_bd_len, 8);
+      ps(" up="); ph(g_boot_up_rc, 4); ps(" irqpend="); ph(g_irq_pending, 1);
+   }
+   nl();
    ps("FWVER="); pfs(g_fw.version, sizeof(g_fw.version)); ps(" BUILD="); ph(g_fw_build, 8); nl();
    ps("BOARDNAME="); ps(ath_board_name()); nl();
    ps("RFCHAINS="); ph(g_num_rf, 2); nl();
@@ -276,7 +288,8 @@ static void build_status(void)
    ps(" CHIP="); ph(g_chip_id, 8); ps(" TARGET="); ph(g_target_ver, 8); ps(" RD="); ph(g_eeprom_rd, 4); nl();
    ps("MAC=");
    for (i = 0; i < 6; i++) { ph(g_mymac[i], 2); if (i < 5) ps(":"); }
-   ps(g_cfgmac ? " (PROTOCOL.INI NETADDRESS)" : " (firmware; set NETADDRESS in PROTOCOL.INI)"); nl();
+   ps(g_cfgmac ? " (PROTOCOL.INI NETADDRESS)"
+               : (g_boot_mac_set ? " (firmware at boot)" : " (firmware; set NETADDRESS in PROTOCOL.INI)")); nl();
    ps("FWMAC=");
    for (i = 0; i < 6; i++) { ph(g_wmi_mac[i], 2); if (i < 5) ps(":"); }
    nl();
@@ -374,6 +387,8 @@ USHORT qc_dev_read(USHORT sfn, ULONG phys, USHORT n)
    g_rd_sfn = sfn;
    g_rd_done = 1;
    nic_lock();
+   if (g_hw_ready)
+      ath_enable_irq();
    build_status();
    k = (g_tn < n) ? g_tn : n;
    va = (UCHAR *)phys_ioremap(phys, k ? k : 1);

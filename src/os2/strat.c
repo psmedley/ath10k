@@ -20,8 +20,16 @@ USHORT         g_data16_sel;
 ULONG          g_cs32_start, g_cs32_len;
 ULONG          g_ds32_start, g_ds32_len;
 
-static USHORT g_opt_v, g_opt_q, g_opt_w, g_opt_bad, g_opt_b, g_opt_stop;
+static USHORT g_opt_v, g_opt_q, g_opt_w, g_opt_bad, g_opt_b, g_opt_stop, g_opt_f;
 static KEEVMLock g_lock_code32, g_lock_data32;
+
+/* Boot firmware load diagnostics (/F1../F3), shown in BOOTFW= of \DEV\WRND32$ status */
+USHORT g_boot_f;
+USHORT g_boot_fw_open = 0xFFFF, g_boot_fw_err;
+USHORT g_boot_bd_open = 0xFFFF, g_boot_bd_err;
+USHORT g_boot_up_rc   = 0xFFFF;
+ULONG  g_boot_fw_len, g_boot_bd_len;
+UCHAR  g_boot_mac_set;
 
 /* Boot diagnostics for a machine without a serial port. With /B the driver beeps the step number. */
 void qc_step(USHORT n)
@@ -123,6 +131,7 @@ static void parse_args(const char *p)
          else if (c == 'W') g_opt_w = 1;
          else if (c == 'B') g_opt_b = 1;
          else if (c == 'S' && p[2] >= '1' && p[2] <= '9') g_opt_stop = (USHORT)(p[2] - '0');
+         else if (c == 'F') g_opt_f = (USHORT)((p[2] >= '1' && p[2] <= '3') ? (p[2] - '0') : 2);
          else if (c == 'A' && (p[2] & 0xDF) == 'A') ;
          else               g_opt_bad = 1;
       }
@@ -152,6 +161,9 @@ void __cdecl rt_init32(FARPTR16 rp_fp16, USHORT data16_sel, USHORT off_init16, U
    if (rp && FP16_VALID(rp->Args))
       args = (const char *)rt_virt16_to_lin(rp->Args);
    parse_args(args);
+   g_boot_f = g_opt_f;
+   if (g_init16)
+      g_init16->opt_f = g_opt_f;
    if (rp)
       rp->Data1 = 0;
 
@@ -188,6 +200,44 @@ void __cdecl rt_init32(FARPTR16 rp_fp16, USHORT data16_sel, USHORT off_init16, U
    if (STOP_HERE(4)) { g_init16->init_stop = 4; return; }
 }
 
+/* ---- Ring-0 boot firmware chunk feed (ATHHLP$ IOCtl func 2 during INIT, /F) -------- */
+void __cdecl boot_fw_feed(void)
+{
+   BLOB  *b;
+   USHORT kind, len;
+   int    rc;
+
+   if (!g_init16)
+      return;
+   kind = g_init16->fw_kind;
+   len  = g_init16->fw_len;
+   if (kind == 1)
+      b = &g_fwblob;
+   else if (kind == 2)
+      b = &g_bdblob;
+   else {
+      g_init16->fw_rc = 1;
+      return;
+   }
+   if (len == 0xFFFF) {
+      blob_reset(b);
+      g_init16->fw_rc = 0;
+      return;
+   }
+   if (len == 0) {
+      if (b->len > 0)
+         b->done = 1;
+      else
+         g_init16->fw_rc = 2;
+      return;
+   }
+   if (len > INIT16_FBUF_SZ)
+      len = INIT16_FBUF_SZ;
+   rc = blob_write_flat(b, g_init16->fw_buf, len);
+   if (rc != 0)
+      g_init16->fw_rc = (USHORT)(rc < 0 ? -rc : rc);
+}
+
 /* ---- Ring-0 INIT phase 2 (called from ATHHLP$ CMD_CLOSE after PROTMAN$/PROTOCOL.INI) - */
 void __cdecl rt_init32_done(void)
 {
@@ -205,19 +255,34 @@ void __cdecl rt_init32_done(void)
       return;
 
    ndis_pi_flush();
+   if (g_opt_f) {
+      g_boot_fw_open = g_init16->fw_open_rc;
+      g_boot_fw_err  = g_init16->fw_err;
+      g_boot_bd_open = g_init16->bd_open_rc;
+      g_boot_bd_err  = g_init16->bd_err;
+      g_boot_fw_len  = g_fwblob.len;
+      g_boot_bd_len  = g_bdblob.len;
+   }
    tcom_always('I'); tcom_always('3');
    qc_step(6);
    if (STOP_HERE(6))
       return;
 
    if (g_opt_bad)
-      say(DRV_NAME ": warning - unknown option ignored (valid: /V /Q /W /B /S1../S9 /AA).");
+      say(DRV_NAME ": warning - unknown option ignored (valid: /V /Q /W /B /F[1..3] /S1../S9 /AA).");
    if (g_opt_v) {
       say(DRV_NAME ": Qualcomm Atheros ath10k (QCA6174/QCA9377, mixed 16/32) PCIe WLAN driver for OS/2.");
       say(DRV_NAME ": Version " DRV_VERSION "  Build " DRV_BUILD "  Date " __DATE__ " " __TIME__ ".");
       say(nrc == 0 ? DRV_NAME ": NDIS MAC registered with the Protocol Manager."
                    : DRV_NAME ": NDIS MAC not registered (no [" DRV_NIF "] in PROTOCOL.INI?).");
-      say(DRV_NAME ": GenMAC device WRND32$. Copy firmware-6.bin and board-2.bin to it at boot.");
+      if (g_opt_f) {
+         if (g_fwblob.done && g_bdblob.done)
+            say(DRV_NAME ": GenMAC device WRND32$. Firmware and board data loaded at boot (/F).");
+         else
+            say(DRV_NAME ": GenMAC device WRND32$. Boot firmware load incomplete (see BOOTFW=).");
+      } else {
+         say(DRV_NAME ": GenMAC device WRND32$. Copy firmware-6.bin and board-2.bin to it at boot.");
+      }
    }
    if (g_opt_w)
       say(DRV_NAME ": the boot pauses 30 seconds after all drivers are loaded.");
@@ -229,6 +294,14 @@ static void rt_initdone(RPH *rp)
    USHORT i;
 
    qc_step(8);
+   if (g_opt_f >= 2 && !g_hw_ready && !g_hw_failed && g_fwblob.done && g_bdblob.done) {
+      int rc;
+
+      nic_lock();
+      rc = (g_opt_f == 2) ? ath_up_polled() : ath_up();
+      g_boot_up_rc = (USHORT)(rc < 0 ? -rc : rc);
+      nic_unlock();
+   }
    if (g_opt_w && !g_opt_q)
       for (i = 0; i < 30 * 20; i++)
          qc_msleep(50);

@@ -575,7 +575,8 @@ int wmi_init_target(void)
    if (!g_cfgmac) {
       for (i = 0; i < 6; i++)
          g_mymac[i] = g_wmi_mac[i];
-      ndis_set_mac(g_mymac);
+      if (ndis_set_mac(g_mymac) == 0)
+         g_boot_mac_set = 1;
    }
    if (cmd_set_regdomain()) return -5;
    if (cmd_scan_chan_list()) return -6;
