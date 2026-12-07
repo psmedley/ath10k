@@ -20,7 +20,8 @@ USHORT         g_data16_sel;
 ULONG          g_cs32_start, g_cs32_len;
 ULONG          g_ds32_start, g_ds32_len;
 
-static USHORT g_opt_v, g_opt_q, g_opt_w, g_opt_bad, g_opt_b, g_opt_stop, g_opt_f;
+static USHORT g_opt_v, g_opt_q, g_opt_w, g_opt_bad, g_opt_b, g_opt_stop;
+static USHORT g_opt_f = 3;                              /* default: load fw at INIT + bring up at INITCOMPLETE (/NOFW or /F0 disables) */
 static KEEVMLock g_lock_code32, g_lock_data32;
 
 /* Boot firmware load diagnostics (/F1../F3), shown in BOOTFW= of \DEV\WRND32$ status */
@@ -131,7 +132,8 @@ static void parse_args(const char *p)
          else if (c == 'W') g_opt_w = 1;
          else if (c == 'B') g_opt_b = 1;
          else if (c == 'S' && p[2] >= '1' && p[2] <= '9') g_opt_stop = (USHORT)(p[2] - '0');
-         else if (c == 'F') g_opt_f = (USHORT)((p[2] >= '1' && p[2] <= '3') ? (p[2] - '0') : 2);
+         else if (c == 'F') g_opt_f = (USHORT)((p[2] >= '0' && p[2] <= '3') ? (p[2] - '0') : 3);
+         else if (c == 'N' && (p[2] & 0xDF) == 'O' && (p[3] & 0xDF) == 'F' && (p[4] & 0xDF) == 'W') g_opt_f = 0;
          else if (c == 'A' && (p[2] & 0xDF) == 'A') ;
          else               g_opt_bad = 1;
       }
@@ -269,7 +271,7 @@ void __cdecl rt_init32_done(void)
       return;
 
    if (g_opt_bad)
-      say(DRV_NAME ": warning - unknown option ignored (valid: /V /Q /W /B /F[1..3] /S1../S9 /AA).");
+      say(DRV_NAME ": warning - unknown option ignored (valid: /V /Q /W /B /NOFW /F0../F3 /S1../S9 /AA).");
    if (g_opt_v) {
       say(DRV_NAME ": Qualcomm Atheros ath10k (QCA6174/QCA9377, mixed 16/32) PCIe WLAN driver for OS/2.");
       say(DRV_NAME ": Version " DRV_VERSION "  Build " DRV_BUILD "  Date " __DATE__ " " __TIME__ ".");
@@ -277,11 +279,11 @@ void __cdecl rt_init32_done(void)
                    : DRV_NAME ": NDIS MAC not registered (no [" DRV_NIF "] in PROTOCOL.INI?).");
       if (g_opt_f) {
          if (g_fwblob.done && g_bdblob.done)
-            say(DRV_NAME ": GenMAC device WRND32$. Firmware and board data loaded at boot (/F).");
+            say(DRV_NAME ": GenMAC device WRND32$. Firmware and board data loaded at boot.");
          else
-            say(DRV_NAME ": GenMAC device WRND32$. Boot firmware load incomplete (see BOOTFW=).");
+            say(DRV_NAME ": GenMAC device WRND32$. Boot firmware not found in \\IBMCOM\\MACS\\ATH10K\\ (see BOOTFW=).");
       } else {
-         say(DRV_NAME ": GenMAC device WRND32$. Copy firmware-6.bin and board-2.bin to it at boot.");
+         say(DRV_NAME ": GenMAC device WRND32$. Boot firmware load disabled (/NOFW); copy files to WRND32$.");
       }
    }
    if (g_opt_w)

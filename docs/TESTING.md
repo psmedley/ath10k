@@ -262,32 +262,29 @@ The chip's address is only known once the firmware runs, after the protocol stac
 The supported way is `install\ATHMAC.CMD` (writes `NETADDRESS` into PROTOCOL.INI once, then reboot) or setting
 `NETADDRESS = "xxxxxxxxxxxx"` under `[ATH10K_NIF]` by hand, the address being `FWMAC=` in the status text.
 
-## 18. Boot-time firmware load & MAC discovery (mixed 16/32-bit, `/F` switch)
+## 18. Boot-time firmware load & MAC discovery (mixed 16/32-bit, default ON)
 
 The mixed 16/32-bit driver removes the old 16-bit catch-22 (no `PhysToGDTSelector` for firmware blobs): during `CMD_INIT`,
-`startup16.asm` already reads `PROTOCOL.INI` in Ring 3 (`DosOpen`/`DosRead`) and feeds chunks to Ring 0 via `ATHHLP$` IOCtl,
-and Ring 0 stores firmware blobs in flat 32-bit `KernVMAlloc` memory. `CMD_INITCOMPLETE` then runs in Ring 0 **before**
-`CALL=C:\IBMCOM\PROTOCOL\NETBIND.EXE`, so `ath_up()` can read `FWMAC` and populate `gSCT.permStnAddr`/`currStnAddr` before
-TCP/IP binds.
+`startup16.asm` reads `PROTOCOL.INI` and then `\IBMCOM\MACS\ATH10K\firmware-6.bin` and `board-2.bin` (falling back to `C:\...`)
+in Ring 3 (`DosOpen`/`DosRead`) in 4 KB chunks, bouncing them to Ring 0 via `ATHHLP$` IOCtl into flat 32-bit `KernVMAlloc`
+blocks (`g_fwblob`/`g_bdblob`). `CMD_INITCOMPLETE` then runs `ath_up()` in Ring 0 **before** `CALL=C:\IBMCOM\PROTOCOL\NETBIND.EXE`,
+so `FWMAC` is read and written to `gSCT.permStnAddr`/`currStnAddr` before TCP/IP binds.
 
-Off by default; opt in on the `CONFIG.SYS` `DEVICE=` line with `/F1`, `/F2` (or bare `/F`), or `/F3`:
+Verified on Dell Latitude 7390 2-in-1 (QCA6174, ArcaOS SMP): `BOOTFW=3 fw=0000/0000/000ADAF0 bd=0000/0000/0008A938 up=0000`,
+`MAC=... (firmware at boot)`, `MSI=1/37`, `IRQS > 0`, `TXLAT max=4ms`, WPA2-PSK join and TCP/IP working with no `NETADDRESS`
+in `PROTOCOL.INI` and no `copy /b` lines in `STARTUP.CMD`.
 
-```
-DEVICE=C:\IBMCOM\MACS\ATH10K.OS2 /V /F1
-```
+This is now **enabled by default** (`g_opt_f = 3`). Diagnostic / fallback switches on the `CONFIG.SYS` `DEVICE=` line:
 
-* `/F1`: during `CMD_INIT`, read `\IBMCOM\MACS\ATH10K\firmware-6.bin` and `\IBMCOM\MACS\ATH10K\board-2.bin` (falling back
-  to `C:\IBMCOM\MACS\ATH10K\...`) in 4 KB chunks into flat 32-bit `KernVMAlloc` blocks (`g_fwblob`/`g_bdblob`). Does **not**
-  start the chip at `CMD_INITCOMPLETE`. Check `BOOTFW=` in `copy \DEV\WRND32$ con` (expect `fw=0000/0000/<len> bd=0000/0000/<len>`).
-* `/F2` (or bare `/F`): `/F1`, plus run `ath_up_polled()` at `CMD_INITCOMPLETE` (polled, leaving card IRQs masked and
-  deferring `hook_init()` + `irq_hook()` / ACPI MSI until the first post-boot `WRND32$` IOCTL/read/command). The MAC address
-  is populated before `NETBIND.EXE` runs, so `NETADDRESS` in `PROTOCOL.INI` and the two `copy /b` lines in `STARTUP.CMD` are
-  no longer needed (`MAC=... (firmware at boot)`).
-* `/F3`: `/F1`, plus run full `ath_up()` (including `hook_init()` and `irq_hook()` / ACPI MSI) directly inside `CMD_INITCOMPLETE`.
+* `/NOFW` (or `/F0`): disable boot-time firmware loading and fall back to copying `firmware-6.bin` and `board-2.bin` to
+  `\DEV\WRND32$` in `STARTUP.CMD` (requires `NETADDRESS` in `PROTOCOL.INI`).
+* `/F1`: load `firmware-6.bin` and `board-2.bin` during `CMD_INIT` into Ring-0 blobs, but do **not** start the chip at `CMD_INITCOMPLETE`.
+* `/F2`: load at `CMD_INIT`, bring up polled at `CMD_INITCOMPLETE`, and lazily attach IRQ/MSI on first post-boot access.
+* `/F3` (or bare `/F`, default): load at `CMD_INIT` and run full `ath_up()` (including MSI/IRQ and RM) at `CMD_INITCOMPLETE`.
 
-Test order: try `/F1` first (verifies Ring-3 read + Ring-0 `KernVMAlloc` at `CMD_INIT`), then `/F2` with `NETADDRESS`
-commented out in `PROTOCOL.INI` (verifies MAC before `NETBIND.EXE` and lazy IRQ/MSI hook), then optionally `/F3`.
-Combine with `/B` if debugging a boot hang (beeps 1..7 = `CMD_INIT`, 8 = entered `CMD_INITCOMPLETE`, 9 = finished).
+If the firmware files are not found in `\IBMCOM\MACS\ATH10K\` during `CMD_INIT`, the driver still loads cleanly (see `BOOTFW=`
+in `copy \DEV\WRND32$ con`) and accepts runtime `copy /b ... \DEV\WRND32$` uploads as a fallback. Combine with `/B` if
+debugging a boot hang (beeps 1..7 = `CMD_INIT`, 8 = entered `CMD_INITCOMPLETE`, 9 = finished).
 
 ## 19. Hardware reports
 

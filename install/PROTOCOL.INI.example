@@ -16,6 +16,6 @@
 
    DriverName = WRND32$
 
-   ; Your adapter MAC (shown as MAC= in the status text). Required: TCP/IP copies the address at bind time,
-   ; before the firmware has told the driver the real one.
-   NETADDRESS = "B068E6709817"
+   ; Optional MAC address override (12 hex digits). Not needed by default: the driver loads firmware at boot
+   ; and reads the card's factory MAC before NETBIND.EXE binds TCP/IP. Only needed if using /NOFW or overriding MAC.
+   ; NETADDRESS = "B068E6709817"
