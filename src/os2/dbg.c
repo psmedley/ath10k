@@ -136,7 +136,8 @@ void qc_dev_close(USHORT sfn)
    if (g_wr_kind == K_FW || g_wr_kind == K_BD) {
       BLOB *b = (g_wr_kind == K_FW) ? &g_fwblob : &g_bdblob;
 
-      b->done = (USHORT)(g_wr_err ? 0 : 1);
+      if (!g_hw_ready)
+         b->done = (USHORT)(g_wr_err ? 0 : 1);
       tstr(g_wr_kind == K_FW ? "[fw " : "[board ");
       th32(b->len);
       tstr(g_wr_err ? " FAILED]" : " loaded]");

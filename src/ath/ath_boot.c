@@ -773,9 +773,13 @@ void ath_enable_irq(void)
       tstr("[no irq: polled]");
    else
       ndis_set_irq(g_pci_irq);
+   /* Drain completions and clear sticky PCIE_INTR_CAUSE before unmasking so
+    * edge-triggered MSI gets a clean 0->1 transition on the next event. */
+   ath_service();
+   intx_disable_clear();
    ce_irq_enable();
-   intx_enable();
    msi_fw_mask(0);
+   intx_enable();
    ath_service();
 }
 
