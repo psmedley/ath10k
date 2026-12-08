@@ -33,7 +33,7 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 
 ## Install
 
-1. Copy `bin\ATH10K.OS2` and `install\ATH10K.NIF` to `C:\IBMCOM\MACS`.
+1. Copy `bin\ATH10K.OS2` and `bin\ATH10K.NIF` to `C:\IBMCOM\MACS`.
 2. Firmware: copy the two files for your card from `bin\firmware\` (or linux-firmware, `ath10k/QCA6174/hw3.0/` or
    `ath10k/QCA9377/hw1.0/`) to `C:\IBMCOM\MACS\ATH10K\`. Do not mix the sets (see `bin\firmware\README.md`).
 3. `CONFIG.SYS`: `DEVICE=C:\IBMCOM\MACS\ATH10K.OS2 /V` (only one `WRND32$` driver can be loaded: remove
