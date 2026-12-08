@@ -36,20 +36,10 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 1. Copy `bin\ATH10K.OS2` and `bin\ATH10K.NIF` to `C:\IBMCOM\MACS`.
 2. Firmware: copy the two files for your card from `bin\firmware\` (or linux-firmware, `ath10k/QCA6174/hw3.0/` or
    `ath10k/QCA9377/hw1.0/`) to `C:\IBMCOM\MACS\ATH10K\`. Do not mix the sets (see `bin\firmware\README.md`).
-3. `CONFIG.SYS`: `DEVICE=C:\IBMCOM\MACS\ATH10K.OS2 /V` (only one `WRND32$` driver can be loaded: remove
-   GenMAC or an RTL driver line).
-4. `PROTOCOL.INI`: bind `ATH10K_NIF` as in `install\PROTOCOL.INI.example` (the NIF name is the same for both cards).
-
-During boot the driver loads `firmware-6.bin` and `board-2.bin` from `\IBMCOM\MACS\ATH10K\`, starts the adapter during
-`INITCOMPLETE`, and reads the card's hardware MAC before TCP/IP binds (`NETBIND.EXE`) — no `STARTUP.CMD` firmware copy
-or `NETADDRESS` / `ATHMAC.CMD` step is needed.
-
-If boot-time loading ever fails on a machine (or you want to copy firmware from another location at runtime), add `/NOFW`
-to the `DEVICE=` line and use the fallback `install\STARTUP.CMD.example` + `install\ATHMAC.CMD` flow.
-
-`copy \DEV\WRND32$ con` prints the driver state at any time; `echo up > \DEV\WRND32$` starts the adapter and
-`echo scan > \DEV\WRND32$` scans (progress on COM1).
-
+3. Run NAPS or MPTS and add the Adapter and TCPIP protocol. The description will come up as `Qualcomm Atheros ath10k (QCA6174 / QCA9377) 802.11ac PCIe WLAN (OS/2)`
+4. Reboot. `copy \DEV\WRND32$ con` prints the driver state (including `BOOTFW=` and `MAC=... (firmware at boot)`);
+   `echo up > \DEV\WRND32$` retries a failed start and `echo scan > \DEV\WRND32$` scans, with progress on COM1.
+   
 ## PROTOCOL.INI settings (`[ATH10K_NIF]`)
 
 | Setting | Meaning |
