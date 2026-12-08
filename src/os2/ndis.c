@@ -15,6 +15,7 @@ NDIS_SIZE_IS(RP_INIT, 23);
 NDIS_SIZE_IS(RP_GENIOCTL, 29);
 NDIS_SIZE_IS(RP_RW, 26);
 NDIS_SIZE_IS(RP_OPENCLOSE, 15);
+NDIS_SIZE_IS(INIT16_SHARED, 5434);
 typedef struct CommonChars   _t_cct;
 typedef struct MACSpecChars  _t_sct;
 typedef struct MACSpecStatus _t_sst;

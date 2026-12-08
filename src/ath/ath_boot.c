@@ -10,7 +10,7 @@
  */
 #include "ath10k.h"
 
-USHORT g_hw_ready, g_hw_failed, g_hw_state;
+USHORT g_hw_ready, g_hw_failed, g_hw_state, g_irq_pending;
 ULONG  g_chip_id, g_target_ver;
 USHORT g_num_rf;
 UCHAR  g_mymac[6];
@@ -668,18 +668,19 @@ static int configure_target(void)
 /* ---- the whole bring-up -------------------------------------------------------------------------- */
 #define STEP(n, call) do { g_hw_state = (n); rc = (call); if (rc) { qc_err(#call, (ULONG)(long)rc); goto fail; } } while (0)
 
-int ath_up(void)
+static int ath_up_impl(USHORT polled_only)
 {
    int rc;
 
    if (g_hw_ready)
       return 0;
    g_hw_failed = 0;
+   g_irq_pending = 0;
    g_bmi_done_sent = 0;
    g_wmi_svc_ready = g_wmi_ready = 0;
    g_svc_full_reorder = g_svc_mgmt_tx_wmi = 0;
-   tstr("[up]");
-   STEP(1, (g_fwblob.done && g_bdblob.done) ? 0 : -1);   /* both files must have been copied to WRND32$  */
+   tstr(polled_only ? "[up-poll]" : "[up]");
+   STEP(1, (g_fwblob.done && g_bdblob.done) ? 0 : -1);   /* both files must have been loaded              */
    STEP(2, fw_parse());
    STEP(3, pci_enable());
    STEP(4, bar_map());
@@ -688,9 +689,13 @@ int ath_up(void)
       STEP(6, dma_get(BMI_MAX_DATA, &g_bmi_req));
       STEP(7, dma_get(BMI_MAX_DATA, &g_bmi_resp));
    }
-   hook_init();
-   if (irq_hook())
-      tstr("[no irq: polled]");
+   if (!polled_only) {
+      hook_init();
+      if (irq_hook())
+         tstr("[no irq: polled]");
+      else
+         ndis_set_irq(g_pci_irq);
+   }
    STEP(8, force_wake());
    irq_disable_all();
    STEP(9, chip_reset());
@@ -717,10 +722,14 @@ int ath_up(void)
    STEP(19, bmi_wr32(HI_SERIAL_ENABLE, 0UL));            /* ath10k_init_uart                              */
    htc_reset();
    STEP(20, bmi_done());
-   /* hif start: interrupts on, receive buffers posted */
-   ce_irq_enable();
-   intx_enable();
-   msi_fw_mask(0);
+   /* hif start: receive buffers posted; interrupts on unless deferred for polled boot (/F2) */
+   if (!polled_only) {
+      ce_irq_enable();
+      intx_enable();
+      msi_fw_mask(0);
+   } else {
+      g_irq_pending = 1;
+   }
    ce_rx_fill(1);
    ce_rx_fill(2);
    STEP(21, htc_wait_target());
@@ -731,14 +740,47 @@ int ath_up(void)
    STEP(26, htt_setup());                                /* version, rx ring, aggregation                  */
    g_hw_state = 100;
    g_hw_ready = 1;
-   intx_enable();                                       /* an interrupt during start-up left it masked   */
+   if (!polled_only)
+      intx_enable();                                     /* an interrupt during start-up left it masked   */
    tstr("[ready]");
    return 0;
 
 fail:
    g_hw_failed = 1;
+   g_irq_pending = 0;
    irq_disable_all();
    return rc;
+}
+
+int ath_up(void)
+{
+   return ath_up_impl(0);
+}
+
+int ath_up_polled(void)
+{
+   return ath_up_impl(1);
+}
+
+/* Attach context hook + IRQ/MSI lazily after a polled boot (/F2); caller holds nic_lock(). */
+void ath_enable_irq(void)
+{
+   if (!g_hw_ready || !g_irq_pending)
+      return;
+   g_irq_pending = 0;
+   hook_init();
+   if (irq_hook())
+      tstr("[no irq: polled]");
+   else
+      ndis_set_irq(g_pci_irq);
+   /* Drain completions and clear sticky PCIE_INTR_CAUSE before unmasking so
+    * edge-triggered MSI gets a clean 0->1 transition on the next event. */
+   ath_service();
+   intx_disable_clear();
+   ce_irq_enable();
+   msi_fw_mask(0);
+   intx_enable();
+   ath_service();
 }
 
 extern USHORT g_nbarsel;
@@ -749,6 +791,7 @@ void ath_down(void)
       sta_leave();
    g_hw_ready = 0;
    g_htt_ready = 0;
+   g_irq_pending = 0;
    if (g_nbarsel)
       irq_disable_all();
 }

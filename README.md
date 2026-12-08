@@ -39,12 +39,13 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 3. `CONFIG.SYS`: `DEVICE=C:\IBMCOM\MACS\ATH10K.OS2 /V` (only one `WRND32$` driver can be loaded: remove
    GenMAC or an RTL driver line).
 4. `PROTOCOL.INI`: bind `ATH10K_NIF` as in `install\PROTOCOL.INI.example` (the NIF name is the same for both cards).
-5. `STARTUP.CMD`: the two `copy /b` lines from `install\STARTUP.CMD.example`. They must run **before** the supplicant or the
-   Wireless LAN Monitor starts; otherwise the adapter has MAC `00:00:00:00:00:00` and the WPA2 handshake fails.
-6. The MAC address is only known once the firmware runs, which is after the protocol stack has bound. Reboot once, run
-   `copy \DEV\WRND32$ con` and look for `FWMAC=`, then either run `install\ATHMAC.CMD` (it writes `NETADDRESS` into
-   `PROTOCOL.INI`, keeping a `.bak`) or add `NETADDRESS = "xxxxxxxxxxxx"` under `[ATH10K_NIF]` by hand, and reboot again.
-   A different card needs this step again.
+
+During boot the driver loads `firmware-6.bin` and `board-2.bin` from `\IBMCOM\MACS\ATH10K\`, starts the adapter during
+`INITCOMPLETE`, and reads the card's hardware MAC before TCP/IP binds (`NETBIND.EXE`) — no `STARTUP.CMD` firmware copy
+or `NETADDRESS` / `ATHMAC.CMD` step is needed.
+
+If boot-time loading ever fails on a machine (or you want to copy firmware from another location at runtime), add `/NOFW`
+to the `DEVICE=` line and use the fallback `install\STARTUP.CMD.example` + `install\ATHMAC.CMD` flow.
 
 `copy \DEV\WRND32$ con` prints the driver state at any time; `echo up > \DEV\WRND32$` starts the adapter and
 `echo scan > \DEV\WRND32$` scans (progress on COM1).
@@ -53,7 +54,7 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 
 | Setting | Meaning |
 |---|---|
-| `NETADDRESS = "xxxxxxxxxxxx"` | The adapter's MAC address (12 hex digits). Needed, see Install step 6. |
+| `NETADDRESS = "xxxxxxxxxxxx"` | Optional MAC address override (12 hex digits). Not needed by default; the hardware MAC is read from the card at boot. |
 | `CHANNEL = n` | Join only an access point whose primary channel is `n` (for example to prefer 5 GHz). |
 | `MAXWIDTH = 20 \| 40 \| 80` | Widest channel to use (default 80). |
 | `MSI = 0` | Do not use an MSI interrupt. By default the driver asks ACPI.PSD (`ACPICA$`) for one MSI vector and falls back to the legacy PCI line if that fails. |

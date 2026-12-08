@@ -1,12 +1,11 @@
 @echo off
-rem STARTUP.CMD lines for the ath10k driver (QCA6174 / QCA9377).
-rem The driver cannot read files during boot, so the two firmware files (linux-firmware, ath10k/<chip>/<hw>/, see
-rem bin\firmware\ in the repository) are copied into it once per boot. Board file first or firmware first: either order.
+rem Fallback STARTUP.CMD lines for the ath10k driver (QCA6174 / QCA9377).
+rem Not needed by default: ATH10K.OS2 now loads firmware-6.bin and board-2.bin directly from
+rem \IBMCOM\MACS\ATH10K\ during boot and reads the card's MAC before NETBIND.EXE binds TCP/IP.
+rem Only use these lines if you pass /NOFW on the CONFIG.SYS DEVICE= line or store firmware elsewhere.
 rem Put the firmware of YOUR card in C:\IBMCOM\MACS\ATH10K\ (do not mix the QCA6174 and QCA9377 sets).
 copy /b C:\IBMCOM\MACS\ATH10K\firmware-6.bin \DEV\WRND32$ > nul
 copy /b C:\IBMCOM\MACS\ATH10K\board-2.bin \DEV\WRND32$ > nul
-rem ORDER MATTERS: these two lines must run BEFORE the supplicant / Wireless LAN Monitor starts. If the firmware is
-rem copied after that, the adapter has no MAC address yet (00:00:00:00:00:00) and the 4-way handshake fails.
-rem The MAC address is only known after the firmware runs, which is after the protocol stack has bound, so set
-rem NETADDRESS = "xxxxxxxxxxxx" under [ATH10K_NIF] in PROTOCOL.INI (install\ATHMAC.CMD does it once) and reboot.
+rem When using /NOFW, these two lines must run BEFORE the supplicant / Wireless LAN Monitor starts, and
+rem NETADDRESS = "xxxxxxxxxxxx" must be set under [ATH10K_NIF] in PROTOCOL.INI (install\ATHMAC.CMD does this).
 rem The adapter starts as soon as both files are copied. The state can be read at any time:  copy \DEV\WRND32$ con
