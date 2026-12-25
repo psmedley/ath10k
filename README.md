@@ -2,7 +2,7 @@
 
 > **This branch is the pure 32-bit MAC32 port** of the driver, for the OS2TCPIP project's MAC32 interface
 > (draft 0.4; needs `PROTMAN.OS2` and `AFINETK.SYS` 1.0.0.15 or later). It has **not been tested on hardware yet**.
-> Differences from `main`: the driver is not an NDIS 2 MAC any more (the stack registers it itself through `\DEV\MAC32$`), but `bin\ATH10K.NIF` is still used by NAPS/MPTS to install and configure it;
+> Differences from `main`: the driver is not an NDIS 2 MAC any more (the stack registers it itself through `\DEV\MAC32$`), but `bin\ATH10K32.NIF` is still used by NAPS/MPTS to install and configure it;
 > no MSI and no Resource Manager registration (MAC32 1.0 offers neither); the firmware cannot be read at boot, so the two
 > `copy /b` lines of `install\STARTUP.CMD.example` are required and `NETADDRESS` should be set (see below).
 > See [BUILD.md](BUILD.md).
@@ -40,14 +40,14 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 
 ## Install
 
-1. Copy `bin\ATH10K32.OS2` and `bin\ATH10K.NIF` to `C:\IBMCOM\MACS`.
+1. Copy `bin\ATH10K32.OS2` and `bin\ATH10K32.NIF` to `C:\IBMCOM\MACS`.
 2. Firmware: copy the two files for your card from `bin\firmware\` (or linux-firmware) to `C:\IBMCOM\MACS\ATH10K\` and add the two
    `copy /b ... \DEV\WRND32$` lines of `install\STARTUP.CMD.example` to `STARTUP.CMD`.
-3. Run NAPS or MPTS and add the Adapter and TCPIP protocol (this writes the `[ATH10K_NIF]` section and the `DEVICE=` line; compare with
+3. Run NAPS or MPTS and add the Adapter and TCPIP protocol (this writes the `[ATH10K32_NIF]` section and the `DEVICE=` line; compare with
    `install\PROTOCOL.INI.example`). Set `NETADDRESS` (without it the driver makes up a locally administered address; `install\ATHMAC.CMD` can write the real one).
 4. Reboot. `copy \DEV\WRND32$ con` prints the driver state; `echo up > \DEV\WRND32$` retries a failed start and `echo scan > \DEV\WRND32$` scans, with progress on COM1.
 
-## PROTOCOL.INI settings (`[ATH10K_NIF]`)
+## PROTOCOL.INI settings (`[ATH10K32_NIF]`)
 
 | Setting | Meaning |
 |---|---|

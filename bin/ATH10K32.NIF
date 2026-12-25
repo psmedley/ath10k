@@ -1,4 +1,4 @@
-[ATH10K]
+[ATH10K32]
 Type = NDIS
 Title = "Qualcomm Atheros ath10k (QCA6174 / QCA9377) 802.11ac PCIe WLAN (OS/2)"
 Version = 0.0

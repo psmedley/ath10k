@@ -5,14 +5,14 @@
 [IBMLXCFG]
 
    TCPIP_NIF = TCPIP.NIF
-   ATH10K_NIF = ATH10K.NIF
+   ATH10K32_NIF = ATH10K32.NIF
 
 [TCPIP_NIF]
 
    DriverName = TCPIP$
-   Bindings = ATH10K_NIF
+   Bindings = ATH10K32_NIF
 
-[ATH10K_NIF]
+[ATH10K32_NIF]
 
    ; MAC32 build (OS2TCPIP project, needs PROTMAN.OS2 and AFINETK.SYS 1.0.0.15 or later).
    DriverName = WRND32$

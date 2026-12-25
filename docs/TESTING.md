@@ -146,9 +146,9 @@ domain keeps the firmware from scanning them.
 
 The monitor finds a GenMAC adapter through `PROTOCOL.INI` and the NIF file, then talks to `\DEV\WRND32$`. Check, in order:
 
-1. `C:\IBMCOM\MACS\ATH10K.NIF` exists (or the adapter was installed through Network Adapters and Support).
-2. `C:\IBMCOM\PROTOCOL.INI` has `ATH10K_NIF = ATH10K.NIF` in `[IBMLXCFG]`, a `[ATH10K_NIF]` section with
-   `DriverName = WRND32$`, and `ATH10K_NIF` in the `Bindings` line of `[TCPIP_NIF]`. The adapter name the monitor
+1. `C:\IBMCOM\MACS\ATH10K32.NIF` exists (or the adapter was installed through Network Adapters and Support).
+2. `C:\IBMCOM\PROTOCOL.INI` has `ATH10K32_NIF = ATH10K32.NIF` in `[IBMLXCFG]`, a `[ATH10K32_NIF]` section with
+   `DriverName = WRND32$`, and `ATH10K32_NIF` in the `Bindings` line of `[TCPIP_NIF]`. The adapter name the monitor
    and the supplicant use is `lanN`, N = the position in that `Bindings` list counting from 0 (`LANNUM=` in the
    status text is what the driver derived from the file).
 3. The driver is loaded (`copy \DEV\WRND32$ con` works) and no other driver uses `WRND32$`.
@@ -162,7 +162,7 @@ The monitor finds a GenMAC adapter through `PROTOCOL.INI` and the NIF file, then
 ## 12. NETADDRESS (IP over NDIS)
 
 TCP/IP copies the adapter MAC when it binds at boot, before the firmware is up. Without
-`NETADDRESS = "xxxxxxxxxxxx"` under `[ATH10K_NIF]` in PROTOCOL.INI the stack uses 00:00:00:00:00:00 and
+`NETADDRESS = "xxxxxxxxxxxx"` under `[ATH10K32_NIF]` in PROTOCOL.INI the stack uses 00:00:00:00:00:00 and
 neither ARP nor ping work. The status text shows `MAC=` (in use) and `FWMAC=` (chip); use the `FWMAC` value.
 
 The adapter starts automatically when the second firmware file is copied, but on the machines tested the stack has
@@ -174,7 +174,7 @@ bound long before STARTUP.CMD runs, so `NETADDRESS` is needed on every machine (
 
 The stack binds before STARTUP.CMD can load the firmware, so the real MAC cannot reach it at bind time
 (the driver can't touch the card during boot). Run `install\ATHMAC.CMD` once after the adapter is READY: it reads
-`FWMAC=` from the status text and writes `NETADDRESS` into `[ATH10K_NIF]` (a `.bak` copy is made). Reboot afterwards.
+`FWMAC=` from the status text and writes `NETADDRESS` into `[ATH10K32_NIF]` (a `.bak` copy is made). Reboot afterwards.
 
 ## 13. HT20 (speed)
 
@@ -198,20 +198,20 @@ STA channel width) and VHT operation (channel width, centre segment index). At j
 
 Status text: `WIDTH=80 MAX=2 SCO=1 CC0=..` (hex centre index), then `HT=on ...`.
 
-If the join fails or traffic stops with the wider channel, set `MAXWIDTH = 20` (or `40`) under `[ATH10K_NIF]` in
+If the join fails or traffic stops with the wider channel, set `MAXWIDTH = 20` (or `40`) under `[ATH10K32_NIF]` in
 PROTOCOL.INI, reboot, and send the status text of both runs. A VHT station must receive 80 MHz frames, so 80 MHz is
 never advertised without the vdev actually running on the 80 MHz channel.
 
 ### Pinning the channel / width for comparisons
 
-`[ATH10K_NIF]` in PROTOCOL.INI: `CHANNEL = 136` joins only an access point whose primary channel is 136 (the status
+`[ATH10K32_NIF]` in PROTOCOL.INI: `CHANNEL = 136` joins only an access point whose primary channel is 136 (the status
 text shows `FORCECH=88`, hex); `MAXWIDTH = 20|40|80` limits the width. Use both to compare widths on the same AP.
 
 ### Duplicate frames on one access point (DEDUP)
 
 On one AP (channel 149, EAP770) 63% of the TCP data arrived twice: identical IP header (same IP id) and TCP sequence,
 different 802.11 sequence numbers (RXTRACE in the status text), so the AP or the network behind it sends the copies.
-`DEDUP = 1` under `[ATH10K_NIF]` makes the driver drop an IPv4 frame identical to one of the last 64 delivered (header +
+`DEDUP = 1` under `[ATH10K32_NIF]` makes the driver drop an IPv4 frame identical to one of the last 64 delivered (header +
 first 8 payload bytes; a real TCP retransmission has a new IP id and passes). The status text shows `DEDUP=1 dropped=...`.
 It is a workaround: the cause (AP or wired side) still needs finding, e.g. a capture on the server during a download.
 
@@ -260,7 +260,7 @@ The chip's address is only known once the firmware runs, after the protocol stac
   system.
 
 The supported way is `install\ATHMAC.CMD` (writes `NETADDRESS` into PROTOCOL.INI once, then reboot) or setting
-`NETADDRESS = "xxxxxxxxxxxx"` under `[ATH10K_NIF]` by hand, the address being `FWMAC=` in the status text.
+`NETADDRESS = "xxxxxxxxxxxx"` under `[ATH10K32_NIF]` by hand, the address being `FWMAC=` in the status text.
 
 ## 18. Boot-time firmware load & MAC discovery (mixed 16/32-bit, default ON)
 
