@@ -141,7 +141,7 @@ UCHAR  g_oidlog_set[OIDLOG_N];
 USHORT g_oidlog_n, g_ioctl_n, g_bad_n, g_bad_cf;
 static ULONG  g_seen[32];
 static USHORT g_nseen;
-static char   g_desc[] = "Qualcomm Atheros ath10k (QCA6174/QCA9377) 802.11ac PCIe WLAN (OS/2)";
+static char   g_desc[] = "Qualcomm Atheros ath10k (QCA6174/QCA9377) 802.11ac PCIe WLAN (OS/2, 32-bit)";
 static char   g_title[] = DRV_NIF_FILE;
 
 static UCHAR  g_ioctl_buf[9000];                /* bounce buffer protected by nic_lock() */
