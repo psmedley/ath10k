@@ -1,6 +1,6 @@
 # Building (MAC32, pure 32-bit)
 
-This branch builds `ATH10K.OS2` as a **MAC32** driver (OS2TCPIP project, draft 0.4, `src/os2/mac32.h`): every line of the
+This branch builds `ATH10K32.OS2` as a **MAC32** driver (OS2TCPIP project, draft 0.4, `src/os2/mac32.h`): every line of the
 driver is flat 32-bit ring-0 C. The only 16-bit code is the template `src/os2/mac32hdr.asm` (0BSD) that supplies the device
 header, INIT and the thunks; the driver has no 16-bit segments of its own and no NDIS 2 tables.
 
@@ -13,7 +13,7 @@ make -C src            # Linux cross build
 src\build.cmd          # OS/2 / ArcaOS
 ```
 
-Result: `src/ATH10K.OS2` (about 66 KB), link map `src/ATH10K.map`. Layout (checked with `wdump -a`): four LX objects, the
+Result: `src/ATH10K32.OS2` (about 66 KB), link map `src/ATH10K32.map`. Layout (checked with `wdump -a`): four LX objects, the
 two 16-bit ones from the template (data 0x12E, code 0x1D9 bytes) and flat CODE32 / DATA32.
 
 * `src/ath10k.lnk` imports the KEE services the template needs (KEE.40/41, DOSCALLS 70/59/138/53/370) and the ones the driver

@@ -6,5 +6,5 @@ DriverName = WRND32$
 Xports = NETBEUI, LANDD
 
 [File]
-Name = ATH10K.OS2
+Name = ATH10K32.OS2
 Path = IBMCOM\MACS

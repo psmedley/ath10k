@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * mac32.c - the MAC32 side of ATH10K.OS2: the card, its calls, receive/transmit glue, the defer, init, strategy, and
+ * mac32.c - the MAC32 side of ATH10K32.OS2: the card, its calls, receive/transmit glue, the defer, init, strategy, and
  * the small runtime (memory moves, COM1 trace, clock) a 32-bit ring-0 driver without a C library needs.
  *
  * MAC32 (OS2TCPIP project, mac32.h) replaces the NDIS 2 face and all of the 16-bit code of the earlier mixed build:

@@ -40,7 +40,7 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 
 ## Install
 
-1. Copy `bin\ATH10K.OS2` to `C:\IBMCOM\MACS`, put `DEVICE=C:\IBMCOM\MACS\ATH10K.OS2` in `CONFIG.SYS` after `PROTMAN.OS2`.
+1. Copy `bin\ATH10K32.OS2` to `C:\IBMCOM\MACS`, put `DEVICE=C:\IBMCOM\MACS\ATH10K32.OS2` in `CONFIG.SYS` after `PROTMAN.OS2`.
 2. Firmware: copy the two files for your card from `bin\firmware\` (or linux-firmware) to `C:\IBMCOM\MACS\ATH10K\` and add the two
    `copy /b ... \DEV\WRND32$` lines of `install\STARTUP.CMD.example` to `STARTUP.CMD`.
 3. Add a `[ATH10K_NIF]` section with `DriverName = WRND32$` to `PROTOCOL.INI` (`install\PROTOCOL.INI.example`), and set `NETADDRESS`
@@ -67,7 +67,7 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 
 ## Building
 
-Linux (cross): put Open Watcom 2.0 `binl64` on the `PATH`, set `WATCOM`, then `make -C src`; the result is `src/ATH10K.OS2`.
+Linux (cross): put Open Watcom 2.0 `binl64` on the `PATH`, set `WATCOM`, then `make -C src`; the result is `src/ATH10K32.OS2`.
 OS/2: `src\build.cmd`. See [BUILD.md](BUILD.md) for the flags and the LX layout.
 
 ## Licence

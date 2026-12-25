@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# wlink directives for ATH10K.OS2: a MAC32 MAC, an LX physical device driver with the template's 16-bit shell
+# wlink directives for ATH10K32.OS2: a MAC32 MAC, an LX physical device driver with the template's 16-bit shell
 # (mac32hdr.asm: device header, INIT and strategy entry, all the 16-bit code there is) and 32-bit C for the rest.
 #   Object 1: the template's 16-bit data (device header WRND32$ at offset 0)
 #   Object 2: the template's 16-bit code
@@ -7,10 +7,10 @@
 #   Object 4: DATA32  (flat data and BSS)
 # mac32hdr.obj MUST be first. "mixed1632" and "nofarcalls" are Open Watcom's (>29 Nov 2026 snapshot) JWlink options.
 system os2v2 physdevice
-name ATH10K.OS2
-option quiet,map=ATH10K.map,verbose,caseexact,nodefaultlibs,nofarcalls,mixed1632
-option modname='ATH10K'
-option description '@#ATH10K-OS2:0.0.3#@##1## 25 Dec 2026 12:00:00     ARCAOS-DEV::en:US:2:::@@Qualcomm Atheros ath10k (QCA6174/QCA9377) PCIe WiFi driver for OS/2 and ArcaOS (MAC32, pure 32-bit)'
+name ATH10K32.OS2
+option quiet,map=ATH10K32.map,verbose,caseexact,nodefaultlibs,nofarcalls,mixed1632
+option modname='ATH10K32'
+option description '@#ATH10K32-OS2:0.0.3#@##1## 25 Dec 2026 12:00:00     ARCAOS-DEV::en:US:2:::@@Qualcomm Atheros ath10k (QCA6174/QCA9377) PCIe WiFi driver for OS/2 and ArcaOS (MAC32, pure 32-bit)'
 
 # the template (INIT at ring 3 and the thunk to the flat code)
 import KEE_40                  KEE.40

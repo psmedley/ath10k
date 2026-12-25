@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# MAC32 build of ATH10K.OS2: Open Watcom 2.0 (wcc386, wlink; a snapshot of 29 Nov 2026 or later) and JWasm for the
+# MAC32 build of ATH10K32.OS2: Open Watcom 2.0 (wcc386, wlink; a snapshot of 29 Nov 2026 or later) and JWasm for the
 # template header.
 # Cross build on Linux (binl64 on PATH, WATCOM set, jwasm on PATH):  make
 # Native build on OS/2 / ArcaOS:  build.cmd
@@ -13,7 +13,7 @@ HDRS   = os2/kee.h os2/os2dd.h os2/mac32.h ath/ath10k.h
 
 OBJS   = obj/mac32hdr.obj $(addprefix obj/,$(addsuffix .obj,$(OS2C) $(ATHC)))
 
-ATH10K.OS2: obj $(OBJS) ath10k.lnk
+ATH10K32.OS2: obj $(OBJS) ath10k.lnk
 	wlink @ath10k.lnk
 
 obj:
@@ -29,6 +29,6 @@ obj/%.obj: ath/%.c $(HDRS)
 	wcc386 $(CFLAGS) -fo=$@ $<
 
 clean:
-	rm -rf obj ATH10K.OS2 ATH10K.map
+	rm -rf obj ATH10K32.OS2 ATH10K32.map
 
 .PHONY: clean

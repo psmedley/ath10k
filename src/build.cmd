@@ -1,7 +1,7 @@
 @echo off
 rem SPDX-License-Identifier: GPL-2.0-only
-rem Build the MAC32 ATH10K.OS2 on OS/2 / ArcaOS with Open Watcom 2.0 (29 Nov 2026 snapshot or later) and JWasm.
-rem usage: build    (run in the src directory; objects go to obj\, the driver to ATH10K.OS2)
+rem Build the MAC32 ATH10K32.OS2 on OS/2 / ArcaOS with Open Watcom 2.0 (29 Nov 2026 snapshot or later) and JWasm.
+rem usage: build    (run in the src directory; objects go to obj\, the driver to ATH10K32.OS2)
 if "%WATCOM%"=="" set WATCOM=u:\WATCOM
 set PATH=%WATCOM%\binp;%PATH%
 set beginlibpath=%WATCOM%\binp\dll

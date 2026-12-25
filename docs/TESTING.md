@@ -9,7 +9,7 @@ remove GenMAC / other `WRND32$` drivers first.
 
 ## 1. Load
 
-`DEVICE=C:\IBMCOM\MACS\ATH10K.OS2 /V`. Expected on screen and COM1:
+`DEVICE=C:\IBMCOM\MACS\ATH10K32.OS2 /V`. Expected on screen and COM1:
 
 ```
 I0 I1 I2 I3
@@ -89,7 +89,7 @@ are visible as `JFAIL`; a handshake that never completes with `RXFRM` stuck at 0
 
 The driver can report how far INIT got by beeping, and can stop INIT early so the boot gets past the hang.
 
-**Beeps.** Add `/B` to the `DEVICE=` line: `DEVICE=C:\IBMCOM\MACS\ATH10K.OS2 /B`. At each step the driver sounds
+**Beeps.** Add `/B` to the `DEVICE=` line: `DEVICE=C:\IBMCOM\MACS\ATH10K32.OS2 /B`. At each step the driver sounds
 that many short beeps (1 kHz) and then pauses; count the LAST group before the machine stops:
 
 | beeps | step reached |
@@ -110,7 +110,7 @@ mapping). No beep at all means the driver never reached its INIT (a problem with
 The same step numbers are written to COM1 as `[S3]`. The beeps need a working PC speaker; some laptops mute it.
 
 **Stop early.** `/S1` ... `/S9` end INIT successfully right after that step and skip the rest, so the boot
-continues: `DEVICE=C:\IBMCOM\MACS\ATH10K.OS2 /S3` does the first three steps only. The smallest n for which the
+continues: `DEVICE=C:\IBMCOM\MACS\ATH10K32.OS2 /S3` does the first three steps only. The smallest n for which the
 boot hangs again shows the step that hangs (`/S1` should boot; if even that hangs, it is the module or its
 header). Combine with `/B` to hear the steps.
 
