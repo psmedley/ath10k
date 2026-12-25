@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# Mixed 16/32-bit LX PHYSDEVICE build with Open Watcom 2.0 (wcc386, wasm, wlink).
-# Cross build on Linux (binl64 on PATH, WATCOM set):  make
+# MAC32 build of ATH10K.OS2: Open Watcom 2.0 (wcc386, wlink; a snapshot of 29 Nov 2026 or later) and JWasm for the
+# template header.
+# Cross build on Linux (binl64 on PATH, WATCOM set, jwasm on PATH):  make
 # Native build on OS/2 / ArcaOS:  build.cmd
-CFLAGS = -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -i=os2 -i=ath
-AFLAGS = -5p -bt=os2 -zq -i=os2
+JWASM  ?= jwasm
+CFLAGS = -bt=os2v2 -5r -omlinear -s -wx -ze -zl -zq -zdp -zff -zgf -mf -zp1 -j -nt=CODE32 -nd=D32 -i=os2 -i=ath -i=$(WATCOM)/h
+ASMFLAGS = -q -Cp -Ios2
 
-ASM    = startup16 ndis16 rt32 end16
-OS2C   = strat pci mem ndis genmac dbg
+OS2C   = mac32 pci mem genmac dbg
 ATHC   = ath_fw ath_ce ath_boot ath_htc ath_wmi ath_htt ath_sta
-HDRS   = os2/kee.h os2/os2dd.h os2/ndis.h ath/ath10k.h
+HDRS   = os2/kee.h os2/os2dd.h os2/mac32.h ath/ath10k.h
 
-OBJS   = $(addprefix obj/,$(addsuffix .obj,$(ASM) $(OS2C) $(ATHC)))
+OBJS   = obj/mac32hdr.obj $(addprefix obj/,$(addsuffix .obj,$(OS2C) $(ATHC)))
 
 ATH10K.OS2: obj $(OBJS) ath10k.lnk
 	wlink @ath10k.lnk
@@ -18,8 +19,8 @@ ATH10K.OS2: obj $(OBJS) ath10k.lnk
 obj:
 	mkdir -p obj
 
-obj/%.obj: os2/%.asm os2/segments.inc
-	wasm $(AFLAGS) -fo=$@ $<
+obj/mac32hdr.obj: os2/mac32hdr.asm os2/mac32cfg.inc
+	$(JWASM) $(ASMFLAGS) -Fo$@ $<
 
 obj/%.obj: os2/%.c $(HDRS)
 	wcc386 $(CFLAGS) -fo=$@ $<

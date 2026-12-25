@@ -10,7 +10,7 @@
  */
 #include "ath10k.h"
 
-extern ULONG g_cs32_start, g_cs32_len, g_ds32_start, g_ds32_len;
+extern UCHAR g_mac_gen;
 
 ULONG g_last_err;
 char *g_last_err_txt = "";
@@ -247,7 +247,6 @@ extern USHORT g_wmi_events, g_mgmt_rx, g_htc_drops;
 extern ULONG  g_svc_runs, g_hook_runs;
 extern USHORT g_rx_why[8], g_tx_calls, g_tx_why[8], g_tx_last_len, g_tx_last_et;
 extern int    g_tx_last_rc;
-USHORT ndis_state(USHORT what);
 extern UCHAR  g_rx_decap_last, g_rx_fc_last;
 extern ULONG  g_rx_attn_last;
 extern ULONG  g_oidlog[], g_oidlog_st[];
@@ -264,24 +263,12 @@ static void build_status(void)
 
    g_tn = 0;
    ps("DRIVER=" DRV_NAME " " DRV_VERSION " " DRV_BUILD " built " __DATE__ " " __TIME__); nl();
-   ps("MIXED32 CODE="); ph(g_cs32_start, 8); ps(" LEN="); ph(g_cs32_len, 8);
-   ps(" DATA="); ph(g_ds32_start, 8); ps(" LEN="); ph(g_ds32_len, 8);
-   ps(" DMACHUNKS="); ph(dma_nchunks(), 2); ps(" DATA16SEL="); ph(g_data16_sel, 4); nl();
+   ps("MAC32 DMACHUNKS="); ph(dma_nchunks(), 2); ps(" OPEN="); ph(g_mac32_open(), 1); ps(" LANNUM="); ph(g_lannum, 2); nl();
    ps("PCI="); ph(g_pci_bdf, 4); ps(" ID="); ph(g_pci_ven, 4); ps(":"); ph(g_pci_dev, 4);
    ps(" SUB="); ph(g_pci_subven, 4); ps(":"); ph(g_pci_subdev, 4);
    ps(" REV="); ph(g_pci_rev, 2); ps(" IRQ="); ph(g_pci_irq, 2); ps(" BAR0="); ph(g_bar0, 8); nl();
    ps("FW="); ph(g_fwblob.len, 8); ps(g_fwblob.done ? " loaded" : " missing");
    ps(" BOARD="); ph(g_bdblob.len, 8); ps(g_bdblob.done ? " loaded" : " missing"); nl();
-   ps("BOOTFW=");
-   if (!g_boot_f) {
-      ps("off");
-   } else {
-      ph(g_boot_f, 1);
-      ps(" fw="); ph(g_boot_fw_open, 4); ps("/"); ph(g_boot_fw_err, 4); ps("/"); ph(g_boot_fw_len, 8);
-      ps(" bd="); ph(g_boot_bd_open, 4); ps("/"); ph(g_boot_bd_err, 4); ps("/"); ph(g_boot_bd_len, 8);
-      ps(" up="); ph(g_boot_up_rc, 4); ps(" irqpend="); ph(g_irq_pending, 1);
-   }
-   nl();
    ps("FWVER="); pfs(g_fw.version, sizeof(g_fw.version)); ps(" BUILD="); ph(g_fw_build, 8); nl();
    ps("BOARDNAME="); ps(ath_board_name()); nl();
    ps("RFCHAINS="); ph(g_num_rf, 2); nl();
@@ -289,15 +276,12 @@ static void build_status(void)
    ps(" CHIP="); ph(g_chip_id, 8); ps(" TARGET="); ph(g_target_ver, 8); ps(" RD="); ph(g_eeprom_rd, 4); nl();
    ps("MAC=");
    for (i = 0; i < 6; i++) { ph(g_mymac[i], 2); if (i < 5) ps(":"); }
-   ps(g_cfgmac ? " (PROTOCOL.INI NETADDRESS)"
-               : (g_boot_mac_set ? " (firmware at boot)" : " (firmware; set NETADDRESS in PROTOCOL.INI)")); nl();
+   ps(g_mac_gen ? " (made up; set NETADDRESS in PROTOCOL.INI)" : " (PROTOCOL.INI NETADDRESS)"); nl();
    ps("FWMAC=");
    for (i = 0; i < 6; i++) { ph(g_wmi_mac[i], 2); if (i < 5) ps(":"); }
    nl();
    ps("NETS="); ph(g_nnet, 4); ps(" IRQS="); ph(g_irq_count, 8); ps(" SPUR="); ph(g_irq_spurious, 4);
-   ps(" MSI="); ph(g_msi, 1); ps("/"); ph(g_msi_irq, 2); ps("/stage"); ph(g_msi_stage, 1); ps("/att"); ph(g_psd_attach_rc, 4);
-   ps("/rc"); ph((ULONG)g_msi_rc, 8); ps("/sirq"); ph(g_msi_sirq, 4); ps("/calls"); ph(g_irq_calls, 2); ps("/ar"); ph(g_msi_ar, 4);
-   ps(" RM=stage"); ph(g_rm_stage, 1); ps("/"); ph((ULONG)g_rm_rc, 4); ps("/irq"); ph((ULONG)g_rm_irq_rc, 4); ps(" PIN="); ph(g_pci_pin, 1); nl();
+   ps(" PIN="); ph(g_pci_pin, 1); nl();
    ps("HOOK="); ph(g_hook_runs, 8); ps(" SVC="); ph(g_svc_runs, 8); ps(" WMIEV="); ph(g_wmi_events, 4);
    ps(" MGMTRX="); ph(g_mgmt_rx, 4); ps(" HTCDROP="); ph(g_htc_drops, 4); nl();
    ps("SCANCH="); ph(g_scan_visit[2], 4); ph(g_scan_visit[1], 4); ph(g_scan_visit[0], 4);
@@ -307,7 +291,7 @@ static void build_status(void)
       ph(g_mg_ch[i], 2);
    ps(" MG5G="); ph(g_mg_5g, 4); ps(" MGDROP="); ph(g_mg_drop, 4); ps(" ST="); ph(g_mg_laststatus, 4); nl();
    ps("IOCTLS="); ph(g_ioctl_n, 4); ps(" OTHER="); ph(g_bad_n, 4); ps(" LASTOTHER(cat/func)="); ph(g_bad_cf, 4);
-   ps(" LANNUM="); ph(g_lannum, 2); nl();
+   nl();
    {
       USHORT n = g_oidlog_n, first = (n > 16) ? (USHORT)(n - 16) : 0, k;
 
@@ -328,11 +312,7 @@ static void build_status(void)
    ps("RXWHY=");
    for (i = 0; i < 8; i++) { ph(g_rx_why[i], 4); ps(i < 7 ? "," : ""); }
    ps(" LAST decap="); ph(g_rx_decap_last, 2); ps(" fc0="); ph(g_rx_fc_last, 2); ps(" attn="); ph(g_rx_attn_last, 8); nl();
-   ps("NDIS reg="); ph(ndis_state(8), 1); ps(" status="); ph(ndis_state(0), 4); ps(" filter="); ph(ndis_state(1), 4);
-   ps(" rxbufs="); ph(ndis_state(6), 2); ps(" txbuf="); ph(ndis_state(7), 1); ps(" tx="); ph(ndis_state(2), 4);
-   ps(" txhw="); ph(ndis_state(3), 4); ps(" rx="); ph(ndis_state(4), 4); ps(" nobuf="); ph(ndis_state(5), 4); nl();
-   ps("NDISQ hi="); ph(ndis_state(9), 4); ps(" hooks="); ph(ndis_state(10), 4); ps(" dropbusy="); ph(ndis_state(11), 4);
-   ps(" dropoff="); ph(ndis_state(12), 4); ps(" frames="); ph(g_ind_frames, 8); ps(" batches="); ph(g_ind_batches, 8); nl();
+   ps("MAC32 frames="); ph(g_ind_frames, 8); ps(" batches="); ph(g_ind_batches, 8); ps(" rxnobuf="); ph((ULONG)mac32_rx_nobuf(), 8); nl();
    ps("RATE rxpps="); ph(g_pps_rx_max, 4); ps(" txpps="); ph(g_pps_tx_max, 4);
    ps(" HOOKMS="); ph(g_hook_ms, 8); ps(" irq2hook max="); ph(g_lat_max, 4); ps("ms n="); ph(g_lat_n, 8); ps(" sumlo="); ph(g_lat_sum, 8); nl();
    ps("T2H="); for (i = 0; i < 16; i++) { ph(g_t2h_seen[i], 4); ps(i < 15 ? "," : ""); } ps(" other="); ph(g_t2h_other, 4); nl();

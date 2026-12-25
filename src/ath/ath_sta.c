@@ -12,7 +12,6 @@
  * All of it runs in the GenMAC request path (task time, under nic_lock) and may block in ath_wait().
  */
 #include "ath10k.h"
-#include "ndis.h"
 
 net_t  g_net[NET_MAX];
 USHORT g_nnet;
@@ -595,14 +594,14 @@ USHORT sta_eapol_get(UCHAR FAR *dst, USHORT max)
 }
 
 /* A received frame as Ethernet. Runs in the service path (task time). */
-/* Direct receive path (no scratch frame): get an NDIS buffer to build the Ethernet frame in, then commit or abort it. */
+/* Direct receive path (no scratch frame): get a receive buffer of the stack to build the Ethernet frame in, then commit or abort it. */
 UCHAR FAR *sta_rx_begin(USHORT *h)
 {
    UCHAR FAR *d;
 
    if (!g_open_net && !g_ptk_on)                         /* secure network, no keys yet: nothing passes        */
       return 0;
-   d = ndis_rx_get(h);
+   d = mac_rx_get(h);
    if (!d)
       g_rx_nobuf++;
    return d;
@@ -611,12 +610,12 @@ UCHAR FAR *sta_rx_begin(USHORT *h)
 void sta_rx_commit(USHORT h, USHORT len)
 {
    g_rx_ndis++;
-   ndis_rx_put(h, len);
+   mac_rx_put(h, len);
 }
 
 void sta_rx_abort(USHORT h)
 {
-   ndis_rx_free(h);
+   mac_rx_free(h);
 }
 
 void sta_rx_eth(UCHAR FAR *eth, USHORT len)
@@ -640,14 +639,14 @@ void sta_rx_eth(UCHAR FAR *eth, USHORT len)
    }
    if (!g_open_net && !g_ptk_on)                          /* secure network, no keys yet: nothing else passes  */
       return;
-   d = ndis_rx_get(&h);
+   d = mac_rx_get(&h);
    if (!d) {
       g_rx_nobuf++;
       return;
    }
    rt_movmem(d, eth, len);
    g_rx_ndis++;
-   ndis_rx_put(h, len);
+   mac_rx_put(h, len);
 }
 
 int sta_tx(UCHAR FAR *eth, USHORT len)

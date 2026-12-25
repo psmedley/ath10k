@@ -1,13 +1,15 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * mem.c - Flat 32-bit DMA memory, physical MMIO mapping, and firmware blob storage (OS/2 KEE).
+ * mem.c - DMA memory (the stack's svc->dma_alloc), physical mapping for the device's write buffer, and the firmware blobs.
  *
- * Uses KernVMAlloc + KernLinToPageList so DMA rings, RX/TX buffers, BAR0 and firmware blobs all
- * live in flat 32-bit kernel address space with zero per-packet GDT selector remapping.
- * Only 5 GDT selectors are allocated at INIT: 4 for 16-bit NDIS ReceiveChain buffers and
- * 1 interrupt-safe scratch selector (g_scr_tx_sel) for NDIS TransmitChain physical blocks.
+ * The DMA rings and buffers come from the MAC32 service dma_alloc: resident, physically contiguous memory under 4 GB
+ * with its physical address. They are carved out of sixteen 64 KB chunks taken in mac32_init (as before). The firmware
+ * files, written to \DEV\WRND32$ at run time, are kept in plain fixed 64 KB blocks (KernVMAlloc, no contiguity needed).
  */
 #include "ath10k.h"
+#include "mac32.h"
+
+extern struct mac32 mac32_card;
 
 #define NCHUNK      16                          /* 16 x 64 KB = 1 MB of contiguous DMA chunks   */
 #define CHUNK_SZ    0x10000UL
@@ -18,17 +20,17 @@ static ULONG  g_cphys[NCHUNK];
 static USHORT g_cused[NCHUNK];
 static USHORT g_nchunk;
 
-USHORT g_ndis_rx_sel[4];
-USHORT g_scr_tx_sel;
+#define NBIG        8
+static struct { UCHAR *va; ULONG size; } g_big[NBIG];
 
 BLOB g_fwblob, g_bdblob;
 
-/* Allocate fixed (optionally physically contiguous) 32-bit flat memory with EARLYMEMINIT fallback */
-static int vmalloc_flat(ULONG size, ULONG extra_flags, void **out_va, ULONG *out_phys)
+/* Fixed flat memory for the firmware blobs (no physical address needed) */
+static int vmalloc_flat(ULONG size, void **out_va)
 {
    void *va = NULL;
    short sel = 0;
-   ULONG flags = KEE_VMA_FIXED | extra_flags | KEE_VMA_USEHIGHMEM;
+   ULONG flags = KEE_VMA_FIXED | KEE_VMA_USEHIGHMEM;
    APIRET rc;
 
    rc = KernVMAlloc(size, flags, &va, (void **)-1, &sel);
@@ -38,36 +40,20 @@ static int vmalloc_flat(ULONG size, ULONG extra_flags, void **out_va, ULONG *out
    }
    if (rc != 0 || !va)
       return -1;
-   if (out_phys) {
-      KEEVMPageList pl;
-      ULONG nrpages = 0;
-
-      if (KernLinToPageList(va, 4096UL, &pl, &nrpages) != 0) {
-         KernVMFree(va);
-         return -2;
-      }
-      *out_phys = pl.addr;
-   }
    *out_va = va;
    return 0;
 }
 
-/* INIT: reserve the 5 GDT selectors for NDIS 16-bit interop and allocate contiguous DMA chunks. */
+/* mac32_init: take the contiguous DMA chunks. */
 int mem_init(void)
 {
    USHORT i;
 
-   if (!g_init16 || rt_dh_alloc_gdt16(5))
-      return -1;
-   for (i = 0; i < 4; i++)
-      g_ndis_rx_sel[i] = g_init16->gdt_sels[i];
-   g_scr_tx_sel = g_init16->gdt_sels[4];
-
    for (i = 0; i < NCHUNK; i++) {
-      void *va = NULL;
-      ULONG ph = 0;
+      uint32_t ph = 0;
+      void *va = mac32_card.svc->dma_alloc(&mac32_card, CHUNK_SZ, 0, &ph);
 
-      if (vmalloc_flat(CHUNK_SZ, KEE_VMA_CONTIG, &va, &ph))
+      if (!va)
          break;
       g_cva[i]   = (UCHAR *)va;
       g_cphys[i] = ph;
@@ -75,6 +61,16 @@ int mem_init(void)
    }
    g_nchunk = i;
    return g_nchunk ? 0 : -2;
+}
+
+/* mac32_init failed: give the chunks back (the services' rule: dma_free is the MAC's own). */
+void mem_release(void)
+{
+   USHORT i;
+
+   for (i = 0; i < g_nchunk; i++)
+      mac32_card.svc->dma_free(&mac32_card, g_cva[i], CHUNK_SZ);
+   g_nchunk = 0;
 }
 
 /* Carve a buffer whose PHYSICAL address is aligned to align (power of 2, <= 4096). */
@@ -120,22 +116,36 @@ USHORT dma_free_bytes(void)
 USHORT dma_nchunks(void) { return g_nchunk; }
 USHORT dma_chunk_free(USHORT c) { return (USHORT)(CHUNK_TOP - g_cused[c]); }
 
-/* Allocate a larger physically contiguous, page-aligned DMA block with permanent flat va. */
+/* A larger physically contiguous block (page aligned: the service gives whole pages). */
 int dma_big_alloc(ULONG size, USHORT align, DMA *d)
 {
    ULONG alloc_sz;
-   void *va = NULL;
-   ULONG ph = 0;
+   uint32_t ph = 0;
+   void *va;
+   USHORT i;
 
-   (void)align;                                 /* KernVMAlloc is always 4096-byte page aligned */
+   (void)align;
    alloc_sz = (size + 4095UL) & ~4095UL;
    if (!alloc_sz)
       alloc_sz = 4096UL;
-   if (vmalloc_flat(alloc_sz, KEE_VMA_CONTIG, &va, &ph)) {
-      d->va = NULL;
-      d->phys = 0;
+   d->va = NULL;
+   d->phys = 0;
+   for (i = 0; i < NBIG && g_big[i].va; i++)
+      ;
+   if (i == NBIG)
+      return -2;
+   va = mac32_card.svc->dma_alloc(&mac32_card, alloc_sz, 0, &ph);
+   if (!va)
       return -1;
+   {                                            /* the service's memory is not promised zeroed */
+      UCHAR *z = (UCHAR *)va;
+      ULONG  k;
+
+      for (k = 0; k < alloc_sz; k += 4096UL)
+         rt_setmem(z + k, 0, 4096);
    }
+   g_big[i].va   = (UCHAR *)va;
+   g_big[i].size = alloc_sz;
    d->va   = (UCHAR *)va;
    d->phys = ph;
    return 0;
@@ -143,14 +153,21 @@ int dma_big_alloc(ULONG size, USHORT align, DMA *d)
 
 void dma_big_free(DMA *d)
 {
-   if (d && d->va) {
-      KernVMFree(d->va);
-      d->va = NULL;
-      d->phys = 0;
-   }
+   USHORT i;
+
+   if (!d || !d->va)
+      return;
+   for (i = 0; i < NBIG; i++)
+      if (g_big[i].va == d->va) {
+         mac32_card.svc->dma_free(&mac32_card, d->va, g_big[i].size);
+         g_big[i].va = NULL;
+         break;
+      }
+   d->va = NULL;
+   d->phys = 0;
 }
 
-/* Task-time physical-to-linear mapping (same algorithm as uniaud32 __ioremap / iounmap). */
+/* Task-time physical-to-linear mapping of the device write buffer (same algorithm as uniaud32 __ioremap / iounmap). */
 void *phys_ioremap(ULONG phys, ULONG size)
 {
    ULONG off  = phys & 0xFFFUL;
@@ -172,7 +189,7 @@ void phys_iounmap(void *va)
       KernVMFree((void *)(((ULONG)va) & ~0xFFFUL));
 }
 
-/* ---- firmware blobs (flat 64 KB blocks, zero scratch selectors) --------------------- */
+/* ---- firmware blobs (flat 64 KB blocks) ---------------------------------------------- */
 void blob_reset(BLOB *b)
 {
    b->len  = 0;
@@ -194,7 +211,7 @@ int blob_write_flat(BLOB *b, const UCHAR *src, USHORT n)
       if (bi >= b->nblk) {
          void *va = NULL;
 
-         if (vmalloc_flat(CHUNK_SZ, 0UL, &va, NULL))
+         if (vmalloc_flat(CHUNK_SZ, &va))
             return -2;
          b->blk[b->nblk++] = (UCHAR *)va;
       }

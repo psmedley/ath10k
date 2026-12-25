@@ -1,4 +1,11 @@
-# Ath10k wifi drivers for OS/2 and ArcaOS
+# Ath10k wifi drivers for OS/2 and ArcaOS (MAC32 branch)
+
+> **This branch is the pure 32-bit MAC32 port** of the driver, for the OS2TCPIP project's MAC32 interface
+> (draft 0.4; needs `PROTMAN.OS2` and `AFINETK.SYS` 1.0.0.15 or later). It has **not been tested on hardware yet**.
+> Differences from `main`: no NDIS 2 / `.NIF` binding (the stack registers the driver itself through `\DEV\MAC32$`);
+> no MSI and no Resource Manager registration (MAC32 1.0 offers neither); the firmware cannot be read at boot, so the two
+> `copy /b` lines of `install\STARTUP.CMD.example` are required and `NETADDRESS` should be set (see below).
+> See [BUILD.md](BUILD.md).
 
 A native driver for Qualcomm Atheros **ath10k**-family PCIe 802.11ac WiFi adapters on OS/2 and ArcaOS. It is a port of the Linux ath10k driver;
 the chips below are the ones supported so far, and more ath10k chips are planned:
@@ -13,10 +20,10 @@ whose OS/2 plumbing it reuses:
 
 * a **GenMAC-compatible device** (`\DEV\WRND32$`, DosDevIOCtl category 99h OID GET/SET), so the ArcaOS
   **Wireless LAN Monitor** (XWLAN) and `wpa_supplicant` can drive it, and
-* an **NDIS 2.0.1 MAC** (`ATH10K_NIF`), so the OS/2 TCP/IP stack binds to it as `lanN`.
+* a **MAC32 MAC** (`mac32_card`, `DriverName = WRND32$`), so the OS/2 TCP/IP stack binds to it as `lanN`.
 
-The chip side is a port of the Linux **ath10k** driver (PCI bus, copy engines, BMI, HTC, WMI-TLV, HTT). It is a mixed
-16/32-bit LX physical device driver built with Open Watcom 2.0 (`wcc386`, `wasm`, `wlink`); no IBM DDK is needed.
+The chip side is a port of the Linux **ath10k** driver (PCI bus, copy engines, BMI, HTC, WMI-TLV, HTT). It is a pure
+32-bit LX physical device driver (with the MAC32 template's small 16-bit header) built with Open Watcom 2.0 and JWasm; no IBM DDK is needed.
 
 ## What works
 
@@ -33,38 +40,22 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 
 ## Install
 
-1. Copy `bin\ATH10K.OS2` and `bin\ATH10K.NIF` to `C:\IBMCOM\MACS`.
-2. Firmware: copy the two files for your card from `bin\firmware\` (or linux-firmware, `ath10k/QCA6174/hw3.0/` or
-   `ath10k/QCA9377/hw1.0/`) to `C:\IBMCOM\MACS\ATH10K\`. Do not mix the sets (see `bin\firmware\README.md`).
-3. Run NAPS or MPTS and add the Adapter and TCPIP protocol. The description will come up as `Qualcomm Atheros ath10k (QCA6174 / QCA9377) 802.11ac PCIe WLAN (OS/2)`
-4. Reboot. `copy \DEV\WRND32$ con` prints the driver state (including `BOOTFW=` and `MAC=... (firmware at boot)`);
-   `echo up > \DEV\WRND32$` retries a failed start and `echo scan > \DEV\WRND32$` scans, with progress on COM1.
-   
+1. Copy `bin\ATH10K.OS2` to `C:\IBMCOM\MACS`, put `DEVICE=C:\IBMCOM\MACS\ATH10K.OS2` in `CONFIG.SYS` after `PROTMAN.OS2`.
+2. Firmware: copy the two files for your card from `bin\firmware\` (or linux-firmware) to `C:\IBMCOM\MACS\ATH10K\` and add the two
+   `copy /b ... \DEV\WRND32$` lines of `install\STARTUP.CMD.example` to `STARTUP.CMD`.
+3. Add a `[ATH10K_NIF]` section with `DriverName = WRND32$` to `PROTOCOL.INI` (`install\PROTOCOL.INI.example`), and set `NETADDRESS`
+   (without it the driver makes up a locally administered address; `install\ATHMAC.CMD` can write the real one).
+4. Reboot. `copy \DEV\WRND32$ con` prints the driver state; `echo up > \DEV\WRND32$` retries a failed start and `echo scan > \DEV\WRND32$` scans, with progress on COM1.
+
 ## PROTOCOL.INI settings (`[ATH10K_NIF]`)
 
 | Setting | Meaning |
 |---|---|
-| `NETADDRESS = "xxxxxxxxxxxx"` | Optional MAC address override (12 hex digits). Not needed by default; the hardware MAC is read from the card at boot. |
+| `NETADDRESS = "xxxxxxxxxxxx"` | Optional MAC address override (12 hex digits). Advised here: the card cannot be read before the firmware is copied in. |
 | `CHANNEL = n` | Join only an access point whose primary channel is `n` (for example to prefer 5 GHz). |
 | `MAXWIDTH = 20 \| 40 \| 80` | Widest channel to use (default 80). |
-| `MSI = 0` | Do not use an MSI interrupt. By default the driver asks ACPI.PSD (`ACPICA$`) for one MSI vector and falls back to the legacy PCI line if that fails. |
-| `RM = 0` | Do not register the driver and adapter with the Resource Manager (`RESMGR$`). |
+| `LANNUM = n` | The interface number of this MAC for the supplicant (default 1). |
 | `DEDUP = ON` | Drop IPv4 frames identical to one of the last 64 delivered (works around networks that deliver every packet twice). Off by default. |
-
-## Upgrading from the old QCA6174 name
-
-The driver used to be called QCA6174 (`QCA6174.OS2`). Existing installations need these changes once:
-
-| Old | New |
-|---|---|
-| `C:\IBMCOM\MACS\QCA6174.OS2` | `C:\IBMCOM\MACS\ATH10K.OS2` (and the `DEVICE=` line in `CONFIG.SYS`) |
-| `C:\IBMCOM\MACS\QCA6174.NIF` | `C:\IBMCOM\MACS\ATH10K.NIF` |
-| `QCA6174_NIF` in `PROTOCOL.INI` (the `[IBMLXCFG]` line, the `Bindings =` of `[TCPIP_NIF]`, and the `[QCA6174_NIF]` section with `NETADDRESS` etc.) | `ATH10K_NIF` |
-| firmware in `C:\IBMCOM\MACS\QCA6174\` | `C:\IBMCOM\MACS\ATH10K\` (and the two `copy` lines in `STARTUP.CMD`) |
-| `QCMAC.CMD` | `ATHMAC.CMD` |
-
-The device name `\DEV\WRND32$` is unchanged, so the Wireless LAN Monitor and `wpa_supplicant` need no change. If `PROTOCOL.INI` still
-says `QCA6174_NIF` the driver loads but prints "NDIS MAC not registered (no [ATH10K_NIF] in PROTOCOL.INI?)" and the stack does not bind.
 
 ## Notes
 
@@ -77,7 +68,7 @@ says `QCA6174_NIF` the driver loads but prints "NDIS MAC not registered (no [ATH
 ## Building
 
 Linux (cross): put Open Watcom 2.0 `binl64` on the `PATH`, set `WATCOM`, then `make -C src`; the result is `src/ATH10K.OS2`.
-OS/2: `src\build.cmd`. See [BUILD.md](BUILD.md) for the flags and the mixed 16/32-bit LX layout.
+OS/2: `src\build.cmd`. See [BUILD.md](BUILD.md) for the flags and the LX layout.
 
 ## Licence
 

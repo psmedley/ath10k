@@ -14,8 +14,14 @@
 
 [ATH10K_NIF]
 
+   ; MAC32 build (OS2TCPIP project, needs PROTMAN.OS2 and AFINETK.SYS 1.0.0.15 or later).
    DriverName = WRND32$
 
-   ; Optional MAC address override (12 hex digits). Not needed by default: the driver loads firmware at boot
-   ; and reads the card's factory MAC before NETBIND.EXE binds TCP/IP. Only needed if using /NOFW or overriding MAC.
+   ; MAC address (12 hex digits). Strongly advised in this build: the driver cannot read the card's own address
+   ; before the firmware has been copied in, and without NETADDRESS it makes up a locally administered one
+   ; (install\ATHMAC.CMD writes the card's real address here once the adapter is running).
    ; NETADDRESS = "B068E6709817"
+   ; MAXWIDTH = 80
+   ; CHANNEL = 36
+   ; DEDUP = ON
+   ; LANNUM = 1

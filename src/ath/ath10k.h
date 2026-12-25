@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
  * ath10k for OS/2 and ArcaOS - Qualcomm Atheros ath10k PCIe WiFi driver (QCA6174, QCA9377)
- * (mixed 16/32-bit LX PHYSDEVICE: GenMAC + NDIS 2.0.1)
+ * (pure 32-bit LX PHYSDEVICE: a MAC32 MAC for the OS2TCPIP stack + the GenMAC device WRND32$)
  *
  * ath10k.h - definitions shared by every module of the driver.
  *
  * The chip side is a port of the Linux ath10k driver (drivers/net/wireless/ath/ath10k, ISC licence):
  * register addresses and sequences come from pci.c, ce.c, hw.c/hw.h, bmi.c, htc.c, core.c, wmi-tlv.c.
- * The OS/2 mixed 16/32-bit LX framework is derived from iwlwifi (exp/mixed-16-32), uniaud32, and
- * MultiMac (GPL-2.0-only). The combination is distributed under GPL-2.0-only.
+ * The OS/2 side is the MAC32 interface of the OS2TCPIP project (os2/mac32.h and os2/mac32hdr.asm, 0BSD) and the
+ * GenMAC plumbing of the OS2World RTL88EU driver (GPL-2.0-only). The combination is distributed under GPL-2.0-only.
  */
 #ifndef QCA_H
 #define QCA_H
@@ -17,9 +17,8 @@
 
 #define DRV_NAME        "ATH10K"
 #define DRV_VERSION     "0.0.2"
-#define DRV_BUILD       "mixed16/32"
+#define DRV_BUILD       "mac32"
 #define DRV_NIF         "ATH10K_NIF"
-#define DRV_NIF_LC      "ath10k_nif"
 #define DRV_NIF_FILE    "ATH10K.NIF"
 
 #ifndef TRACE
@@ -60,30 +59,23 @@ void   qc_msleep(USHORT ms);            /* task time only: KernBlock with a time
 extern USHORT g_pci_bdf;                 /* bus << 8 | dev << 3 | fn, 0xFFFF = not found          */
 extern USHORT g_pci_ven, g_pci_dev, g_pci_subven, g_pci_subdev;
 extern UCHAR  g_pci_rev, g_pci_irq, g_pci_pin;
-extern UCHAR  g_msi, g_msi_irq, g_nomsi, g_norm;   /* MSI via ACPI.PSD; PROTOCOL.INI MSI = 0 / RM = 0 turn MSI / the Resource Manager off */
-extern USHORT g_psd_attach_rc, g_msi_stage, g_msi_sirq, g_irq_calls, g_msi_ar, g_rm_stage;
-extern long   g_msi_rc, g_rm_rc, g_rm_irq_rc;
-extern ULONG  g_psd_tbl;
-void   msi_init(void);                   /* INIT: locate ACPICA$ (ACPI.PSD) for MSI allocation   */
-void   rm_register(void);                /* register driver + adapter with RESMGR$               */
-void   rm_irq_register(UCHAR level, UCHAR shared);
 extern ULONG  g_bar0;                    /* physical address of BAR0                              */
 extern ULONG  g_bar_len;
-int    pci_find(void);                   /* 0 = found QCA6174 or QCA9377                          */
+int    pci_find(void);                   /* 0 = found QCA6174 or QCA9377 (svc->pci_find)          */
 ULONG  pci_cfg_rd32(UCHAR reg);
 void   pci_cfg_wr32(UCHAR reg, ULONG v);
 USHORT pci_cfg_rd16(UCHAR reg);
 void   pci_cfg_wr16(UCHAR reg, USHORT v);
 int    pci_enable(void);                 /* memory space + bus master, ASPM off                   */
-int    bar_map(void);                    /* flat 32-bit BAR0 mapping (KernVMAlloc KEE_VMA_PHYS)   */
+int    bar_map(void);                    /* flat 32-bit BAR0 mapping (svc->mmio_map)              */
 ULONG  ath_rd(ULONG off);                /* one 32-bit MMIO read of BAR0 + off                    */
 void   ath_wr(ULONG off, ULONG v);
-int    irq_hook(void);
+int    irq_hook(void);                   /* svc->irq_attach (shared legacy line)                  */
 void   intx_enable(void);
 void   intx_disable_clear(void);
-void   hook_arm(void);
+void   hook_arm(void);                   /* run the defer (service loop at task time) soon        */
 void   irq_unhook(void);
-int    hook_init(void);
+int    hook_init(void);                  /* nothing to do: the defer is added in mac32_init       */
 extern USHORT g_irq_hooked, g_irq_spurious, g_nbarsel;
 extern ULONG  g_irq_count;
 
@@ -93,7 +85,8 @@ typedef struct {
    ULONG  phys;                          /* 32-bit physical (= device DMA) address                */
 } DMA;
 #define DPTR(d)         ((d).va)
-int    mem_init(void);                   /* INIT: NDIS GDT selectors + contiguous DMA chunks      */
+void   mem_release(void);
+int    mem_init(void);                   /* mac32_init: contiguous DMA chunks (svc->dma_alloc)    */
 int    dma_get(USHORT size, DMA *d);     /* 8-byte aligned, zeroed; 0 = ok                        */
 int    dma_get_al(USHORT size, USHORT align, DMA *d);
 USHORT dma_free_bytes(void);
@@ -103,10 +96,6 @@ int    dma_big_alloc(ULONG size, USHORT align, DMA *d);
 void   dma_big_free(DMA *d);
 void  *phys_ioremap(ULONG phys, ULONG size);
 void   phys_iounmap(void *va);
-
-/* GDT selectors reserved at INIT for 16-bit NDIS interoperability */
-extern USHORT g_ndis_rx_sel[4];          /* 4 x low-memory NDIS ReceiveChain buffer pools         */
-extern USHORT g_scr_tx_sel;              /* 1 interrupt-safe scratch selector for ptrType==0      */
 
 /* Firmware files, written to the device at run time ("copy /b file \DEV\WRND32$").
  * Kept as flat 64 KB KernVMAlloc blocks (up to 4 MB). */
@@ -349,16 +338,16 @@ void   sta_rx_eth(UCHAR *eth, USHORT len);   /* HTT: a received frame as Etherne
 USHORT sta_eapol_count(void);
 USHORT sta_eapol_get(UCHAR *dst, USHORT max);
 
-/* ---- NDIS and GenMAC (os2/ndis.c, os2/genmac.c) ------------------------------------------------ */
+/* ---- MAC32 glue (os2/mac32.c) and the GenMAC device (os2/genmac.c) ----------------------------- */
 extern USHORT g_lannum;
-void   ndis_setup_16(USHORT data16_sel, USHORT off_ndis16);
-void   ndis_set_irq(UCHAR irq);
-void   ndis_set_registered(USHORT ok);
-int    ndis_set_mac(UCHAR *m);
-UCHAR *ndis_rx_get(USHORT *handle);
-void   ndis_rx_put(USHORT h, USHORT len);
-void   ndis_rx_free(USHORT h);
-void   ndis_hook_deliver(void);
+UCHAR *mac_rx_get(USHORT *handle);       /* a receive buffer of the stack (svc->rx_get), NULL = none free */
+void   mac_rx_put(USHORT h, USHORT len);  /* a frame is in it (svc->rx_put)                       */
+void   mac_rx_free(USHORT h);            /* not used after all (svc->rx_free)                    */
+int    mac_set_addr(UCHAR *m);           /* the address the firmware reports, when none was set   */
+USHORT g_mac32_open(void);
+ULONG  mac32_rx_nobuf(void);
+void   mac_kick(void);
+void   mac_poll_timer(int on);           /* no interrupt: run the defer from the system tick      */                   /* run the defer: link state, queued frames, tx_ready    */
 void   qc_genmac_ioctl(RP_GENIOCTL *rp);
 void   qc_shutdown(void);
 void   nic_lock(void);
@@ -369,9 +358,5 @@ void   qc_dev_open(USHORT sfn);
 void   qc_dev_close(USHORT sfn);
 void   qc_dev_write(USHORT sfn, ULONG phys, USHORT n);
 USHORT qc_dev_read(USHORT sfn, ULONG phys, USHORT n);
-
-/* ---- interrupt / context hook glue (os2/pci.c -> called from os2/rt32.asm) --------------------- */
-USHORT __cdecl dd_irq_c(void);
-void   __cdecl dd_hook_c(void);
 
 #endif

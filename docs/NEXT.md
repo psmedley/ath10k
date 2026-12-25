@@ -25,3 +25,11 @@ Check with the new `T2H=` status line (HTT message counts by type, hex): type 5 
 
 - The 82 ms worst-case interrupt-to-task delay (`irq2hook max`); reconnect/reboot stability; 2.4 GHz with HT;
   pin the AP/band from the monitor.
+
+## MAC32 branch: open points
+
+* Untested on hardware. The first test: `DEVICE=` after PROTMAN, boot, check the log line from `mac32_init`, `copy \DEV\WRND32$ con`.
+* The lan number the stack assigns is not exposed to a MAC; `LANNUM` in PROTOCOL.INI (default 1) stands in. A service in MAC32 for it would remove the setting.
+* Boot-time firmware needs a file-load service in MAC32 (none in 1.0); until then the `copy /b` lines are needed and the card's
+  own MAC address is only known after them (hence `NETADDRESS`).
+* MSI (and Resource Manager registration) are not offered by the services; the legacy shared line is used, with a tick-driven poll if `irq_attach` fails.

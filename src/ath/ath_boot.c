@@ -693,8 +693,6 @@ static int ath_up_impl(USHORT polled_only)
       hook_init();
       if (irq_hook())
          tstr("[no irq: polled]");
-      else
-         ndis_set_irq(g_pci_irq);
    }
    STEP(8, force_wake());
    irq_disable_all();
@@ -771,8 +769,6 @@ void ath_enable_irq(void)
    hook_init();
    if (irq_hook())
       tstr("[no irq: polled]");
-   else
-      ndis_set_irq(g_pci_irq);
    /* Drain completions and clear sticky PCIE_INTR_CAUSE before unmasking so
     * edge-triggered MSI gets a clean 0->1 transition on the next event. */
    ath_service();
