@@ -28,8 +28,12 @@ Check with the new `T2H=` status line (HTT message counts by type, hex): type 5 
 
 ## MAC32 branch: open points
 
-* Untested on hardware. The first test: `DEVICE=` after PROTMAN, boot, check the log line from `mac32_init`, `copy \DEV\WRND32$ con`.
-* The lan number the stack assigns is not exposed to a MAC; `LANNUM` in PROTOCOL.INI (default 1) stands in. A service in MAC32 for it would remove the setting.
-* Boot-time firmware needs a file-load service in MAC32 (none in 1.0); until then the `copy /b` lines are needed and the card's
-  own MAC address is only known after them (hence `NETADDRESS`).
-* MSI (and Resource Manager registration) are not offered by the services; the legacy shared line is used, with a tick-driven poll if `irq_attach` fails.
+* Untested on hardware. First test: OS2TCPIP 1.0.0.17 with the test PROTMAN.OS2 (firmware files), `DEVICE=` after PROTMAN, boot,
+  read the log (`m32log`) and `copy \DEV\WRND32$ con` (shows `MSI=`).
+* Firmware: named by `fw_name` (`ATH10K\firmware-6.bin`, `ATH10K\board-2.bin`), taken with `file_get` in `mac32_init`, copied into the driver's
+  blobs and given back with `file_free`; the card starts in `mac32_init`. Sizes: 4 MB per file is enough (firmware-6.bin about 0.7 MB).
+  Nothing is needed again after `mac32_init`. Without `file_get` (older PROTMAN) the `copy /b` method still works.
+* MSI: `irq_attach_msi` first (card masked before), then `irq_attach` if it answers -1; `MSI = 0` forces the line. First real-hardware report pending.
+* The lan number is not exposed to a MAC; `LANNUM` (default 1) stands in. A MAC32 service for it would remove the setting.
+* The address may be filled in as late as `open` (1.0.0.17); the firmware's own address is therefore adopted until the first open.
+* Stack depth: receive is flushed once at the end of a defer pass, at most 256 frames; the defer's stack use is not measured yet.

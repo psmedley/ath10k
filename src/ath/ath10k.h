@@ -347,6 +347,7 @@ int    mac_set_addr(UCHAR *m);           /* the address the firmware reports, wh
 USHORT g_mac32_open(void);
 ULONG  mac32_rx_nobuf(void);
 void   mac_kick(void);
+extern USHORT g_msi, g_use_msi;
 void   mac_poll_timer(int on);           /* no interrupt: run the defer from the system tick      */                   /* run the defer: link state, queued frames, tx_ready    */
 void   qc_genmac_ioctl(RP_GENIOCTL *rp);
 void   qc_shutdown(void);

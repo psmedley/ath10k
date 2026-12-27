@@ -19,7 +19,7 @@
 
 #define LINK_BPS        300000000ULL    /* what the stack is told; the real rate changes with the signal */
 #define RX_SLOTS        8               /* receive buffers held at once (get ... put in one go)          */
-#define RX_BATCH        16              /* frames per rx_deliver                                         */
+#define RX_PASS         256             /* frames per defer pass (the stack queues 512 for all cards)    */
 
 static int  MAC32_CALL ath_open(struct mac32 *m);
 static void MAC32_CALL ath_close(struct mac32 *m);
@@ -31,8 +31,12 @@ static const struct mac32_ops ath_ops = {
 };
 
 /* The module name is DRIVERNAME in PROTOCOL.INI, and the device name of the GenMAC device (mac32cfg.inc) */
+static int MAC32_CALL ath_fw_name(struct mac32 *m, unsigned i, char *name, unsigned len);
+
 struct mac32 MAC32_CALL mac32_card = {
-   sizeof(struct mac32), MAC32_VERSION, "WRND32$", &ath_ops
+   sizeof(struct mac32), MAC32_VERSION, "WRND32$", &ath_ops,
+   { 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0 }, 1514, 0, MAC32_MEDIA_WIFI, NULL, NULL, NULL,
+   ath_fw_name
 };
 
 #define SVC     (mac32_card.svc)
@@ -68,6 +72,7 @@ ULONG  g_boot_fw_len, g_boot_bd_len;
 UCHAR  g_boot_mac_set;
 
 extern ULONG g_irq_t;
+extern USHORT g_use_msi;
 
 /* ---- the small runtime ------------------------------------------------------------- */
 void __cdecl rt_setmem(void *p, UCHAR c, USHORT n)
@@ -144,8 +149,8 @@ UCHAR *mac_rx_get(USHORT *handle)
    USHORT i;
    void  *h = NULL, *p;
 
-   if (!g_open || !SVC)
-      return NULL;
+   if (!g_open || !SVC || g_rx_pend >= RX_PASS)
+      return NULL;                              /* the stack queues 512 frames for all cards: 256 a pass at most */
    for (i = 0; i < RX_SLOTS && g_rxp[i]; i++)
       ;
    if (i == RX_SLOTS)
@@ -209,7 +214,8 @@ int mac_set_addr(UCHAR *a)
    USHORT i;
 
    if (g_open)
-      return -1;                                /* the stack has seen the other one */
+      return -1;                                /* the stack has seen the other one (it may be set until open) */
+   g_mac_gen = 0;
    for (i = 0; i < 6; i++)
       mac32_card.perm_addr[i] = mac32_card.cur_addr[i] = a[i];
    return 0;
@@ -415,7 +421,108 @@ static void read_ini(void)
    }
    if (SVC->ini_get(M, "DEDUP", s, sizeof(s)) >= 0)
       g_dedup = (UCHAR)(s[0] == '1' || (lc(s[0]) == 'o' && lc(s[1]) == 'n') || lc(s[0]) == 'y' || lc(s[0]) == 't');
+   g_use_msi = (USHORT)(ini_num("MSI", 1) != 0);
+   {
+      ULONG q = ini_num("IRQ", 0);                /* overrides PCI register 3Ch (a board whose BIOS wrote the wrong level) */
+
+      if (q && q < 16)
+         g_pci_irq = (UCHAR)q;
+   }
    g_lannum = (USHORT)ini_num("LANNUM", 1);       /* the interface number the stack gave this MAC (the supplicant asks) */
+}
+
+/* ---- firmware files (MAC32 1.2): named in INIT, taken from PROTMAN in mac32_init ------------------------------- */
+#define FW_FILE         "firmware-6.bin"
+#define FW_BOARD        "board-2.bin"
+
+static char g_fwn[2][64];                       /* the names given to PROTMAN, for file_get / file_free  */
+static char g_fwdir[32] = "ATH10K";             /* folder beside ATH10K32.OS2 (PROTOCOL.INI FWDIR)       */
+
+static unsigned scpy(char *d, unsigned n, const char *s)
+{
+   unsigned i = 0;
+
+   while (s[i] && i + 1 < n) {
+      d[i] = s[i];
+      i++;
+   }
+   d[i] = 0;
+   return i;
+}
+
+/* Runs inside INIT (ring 0, after the registration): only pci_*, ini_get, log, file_get; the card is not touched. */
+static int MAC32_CALL ath_fw_name(struct mac32 *m, unsigned i, char *name, unsigned len)
+{
+   char   dir[32];
+   unsigned n;
+
+   if (i >= 2)
+      return -1;
+   if (m->svc && m->svc->ini_get(m, "FWDIR", dir, sizeof(dir)) >= 0 && dir[0] && dir[0] != '\\' && dir[1] != ':')
+      scpy(g_fwdir, sizeof(g_fwdir), dir);
+   n = scpy(name, len, g_fwdir);
+   n += scpy(name + n, len - n, "\\");
+   scpy(name + n, len - n, i == 0 ? FW_FILE : FW_BOARD);
+   scpy(g_fwn[i], sizeof(g_fwn[i]), name);
+   return 0;
+}
+
+static int fw_copy(BLOB *b, const void *p, ULONG len)
+{
+   const UCHAR *s = (const UCHAR *)p;
+
+   blob_reset(b);
+   while (len) {
+      USHORT k = (USHORT)(len > 0x4000UL ? 0x4000UL : len);
+
+      if (blob_write_flat(b, s, k))
+         return -1;
+      s += k;
+      len -= k;
+   }
+   b->done = 1;
+   return 0;
+}
+
+/* The two files from PROTMAN into the blobs, then the card up. 0 when it runs. */
+static int boot_firmware(void)
+{
+   const void *f, *bd;
+   uint32_t    fl = 0, bl = 0;
+   int         rc;
+
+   if (!MAC32_HAS(M, file_get)) {
+      SVC->log(M, DRV_NAME ": this PROTMAN has no firmware files (needs OS2TCPIP 1.0.0.18): copy them to \\DEV\\WRND32$");
+      return -1;
+   }
+   f  = SVC->file_get(M, g_fwn[0], &fl);
+   bd = SVC->file_get(M, g_fwn[1], &bl);
+   if (!f || !bd) {
+      SVC->log(M, DRV_NAME ": firmware files not found (%s%s): see the PROTMAN log; copy them to \\DEV\\WRND32$ instead",
+               f ? "" : FW_FILE " ", bd ? "" : FW_BOARD);
+      goto done;
+   }
+   if (fw_copy(&g_fwblob, f, fl) || fw_copy(&g_bdblob, bd, bl)) {
+      SVC->log(M, DRV_NAME ": no memory for the firmware");
+      blob_reset(&g_fwblob);
+      blob_reset(&g_bdblob);
+      goto done;
+   }
+   SVC->file_free(M, g_fwn[0]);
+   SVC->file_free(M, g_fwn[1]);
+   f = bd = NULL;
+   nic_lock();
+   rc = ath_up();
+   nic_unlock();
+   if (rc) {
+      SVC->log(M, DRV_NAME ": the adapter did not start (step %u, rc %d)", (unsigned)g_hw_state, rc);
+      return -2;
+   }
+   return 0;
+done:
+   if (f)  SVC->file_free(M, g_fwn[0]);
+   if (bd) SVC->file_free(M, g_fwn[1]);
+   return -1;
 }
 
 /* ---- init --------------------------------------------------------------------------------- */
@@ -484,8 +591,17 @@ int MAC32_CALL mac32_init(struct mac32 *m, const char *args)
    }
    g_defid_ok = 1;
    read_ini();
-   if (!g_cfgmac) {                             /* no NETADDRESS: a locally administered address, until ATHMAC.CMD has run */
-      ULONG t = rdtsc_lo() ^ (qc_ms() << 8) ^ ((ULONG)g_pci_bdf << 16);
+   for (i = 0; i < 6; i++)
+      m->perm_addr[i] = m->cur_addr[i] = g_mymac[i];
+   step(4);
+   if (boot_firmware() == 0)                   /* firmware from PROTMAN: the card runs, its address is known */
+      for (i = 0; i < 6; i++) {
+         m->cur_addr[i] = g_mymac[i];
+         if (g_cfgmac)
+            m->perm_addr[i] = g_wmi_mac[i];
+      }
+   else if (!g_cfgmac) {                       /* no NETADDRESS and no card yet: a locally administered address; the */
+      ULONG t = rdtsc_lo() ^ (qc_ms() << 8) ^ ((ULONG)g_pci_bdf << 16);   /* firmware's one replaces it until open */
 
       g_mymac[0] = 0x02;
       g_mymac[1] = (UCHAR)(t >> 24);
@@ -493,23 +609,23 @@ int MAC32_CALL mac32_init(struct mac32 *m, const char *args)
       g_mymac[3] = (UCHAR)(t >> 8);
       g_mymac[4] = (UCHAR)t;
       g_mymac[5] = (UCHAR)(t >> 11);
-      g_cfgmac = 1;
       g_mac_gen = 1;
+      for (i = 0; i < 6; i++)
+         m->perm_addr[i] = m->cur_addr[i] = g_mymac[i];
    }
-   for (i = 0; i < 6; i++)
-      m->perm_addr[i] = m->cur_addr[i] = g_mymac[i];
    m->max_frame = 1514;
    m->caps = 0;
    m->media = MAC32_MEDIA_WIFI;
-   step(4);
    if (!g_opt_q)
       m->svc->log(m, DRV_NAME " " DRV_VERSION " (" DRV_BUILD "): QCA%s at PCI %02x:%02x.%x, IRQ %u, %02X-%02X-%02X-%02X-%02X-%02X%s",
                   g_pci_dev == QCA9377_DEV_ID ? "9377" : "6174", (unsigned)(g_pci_bdf >> 8),
                   (unsigned)((g_pci_bdf >> 3) & 0x1F), (unsigned)(g_pci_bdf & 7), (unsigned)g_pci_irq,
                   m->cur_addr[0], m->cur_addr[1], m->cur_addr[2], m->cur_addr[3], m->cur_addr[4], m->cur_addr[5],
                   g_mac_gen ? " (made up: set NETADDRESS in PROTOCOL.INI)" : "");
+   if (g_hw_ready)
+      m->svc->log(m, DRV_NAME ": adapter running, %s", g_msi ? "MSI interrupt" : "legacy interrupt line");
    if (g_opt_v && !g_opt_q)
-      m->svc->log(m, DRV_NAME ": copy firmware-N.bin and board-2.bin to \\DEV\\WRND32$ to start the adapter (GenMAC device WRND32$)");
+      m->svc->log(m, DRV_NAME ": GenMAC device WRND32$; firmware from %s\\ beside the driver, or copy it to \\DEV\\WRND32$", g_fwdir);
    return 0;
 }
 

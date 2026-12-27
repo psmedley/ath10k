@@ -27,6 +27,8 @@ ULONG  g_bar_len = 0x00200000UL;                /* QCA6174/QCA9377 BAR0 is 2 MB 
 static volatile UCHAR *g_bar0_va;
 USHORT g_nbarsel;                               /* 1 when flat BAR0 mapping is active           */
 USHORT g_irq_hooked, g_irq_spurious;
+USHORT g_use_msi = 1;                           /* PROTOCOL.INI MSI = 0 turns it off                      */
+USHORT g_msi;                                   /* the interrupt is an MSI vector                         */
 ULONG  g_irq_count;
 ULONG  g_irq_t;                                 /* ms of the last handled interrupt (mac32.c's defer measures the delay) */
 
@@ -204,6 +206,13 @@ int irq_hook(void)
       return 0;
    if (g_pci_irq == 0 || g_pci_irq == 0xFF)
       return -1;
+   intx_disable_clear();                        /* nobody takes the card's interrupts between the calls */
+   if (g_use_msi && MAC32_HAS(M, irq_attach_msi) && SVC->irq_attach_msi(M, (uint32_t)g_pci_bdf, ath_isr) == 0) {
+      g_irq_hooked = 1;
+      g_msi = 1;                                /* its own vector: PROTMAN sends the EOI, also when the handler says 0 */
+      return 0;
+   }
+   g_msi = 0;
    if (SVC->irq_attach(M, g_pci_irq, ath_isr)) {
       mac_poll_timer(1);                        /* polled: the tick runs the defer */
       return -2;
@@ -215,8 +224,10 @@ int irq_hook(void)
 void irq_unhook(void)
 {
    if (g_irq_hooked) {
+      intx_disable_clear();
       SVC->irq_detach(M);
       g_irq_hooked = 0;
+      g_msi = 0;
    }
    mac_poll_timer(0);
 }

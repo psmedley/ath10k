@@ -1,11 +1,13 @@
 # Ath10k wifi drivers for OS/2 and ArcaOS (MAC32 branch)
 
-> **This branch is the pure 32-bit MAC32 port** of the driver, for the OS2TCPIP project's MAC32 interface
-> (draft 0.4; needs `PROTMAN.OS2` and `AFINETK.SYS` 1.0.0.15 or later). It has **not been tested on hardware yet**.
-> Differences from `main`: the driver is not an NDIS 2 MAC any more (the stack registers it itself through `\DEV\MAC32$`), but `bin\ATH10K32.NIF` is still used by NAPS/MPTS to install and configure it;
-> no MSI and no Resource Manager registration (MAC32 1.0 offers neither); the firmware cannot be read at boot, so the two
-> `copy /b` lines of `install\STARTUP.CMD.example` are required and `NETADDRESS` should be set (see below).
-> See [BUILD.md](BUILD.md).
+> **This branch is the pure 32-bit MAC32 port** of the driver (`ATH10K32.OS2`), for the OS2TCPIP project's MAC32 interface
+> (draft 0.6, interface 1.2). It needs **OS2TCPIP 1.0.0.17** (1.0.0.15/.16 refuse a Wi-Fi card) and, for the firmware files,
+> the **test `PROTMAN.OS2` from `MAC32-firmware-test.zip`** (firmware loading is planned for the stack's 1.0.0.18; keep a copy of
+> the original `PROTMAN.OS2`). It has **not been tested on hardware yet**.
+> Differences from `main`: the driver is not an NDIS 2 MAC any more (the stack registers it itself through `\DEV\MAC32$`), but
+> `bin\ATH10K32.NIF` is still used by NAPS/MPTS to install and configure it; the firmware is read by PROTMAN from
+> `ATH10K\` beside the driver (no `STARTUP.CMD` lines needed with the test PROTMAN); MSI is used when ACPI.PSD offers it; no
+> Resource Manager registration (MAC32 has no service for it). See [BUILD.md](BUILD.md).
 
 A native driver for Qualcomm Atheros **ath10k**-family PCIe 802.11ac WiFi adapters on OS/2 and ArcaOS. It is a port of the Linux ath10k driver;
 the chips below are the ones supported so far, and more ath10k chips are planned:
@@ -41,19 +43,23 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 ## Install
 
 1. Copy `bin\ATH10K32.OS2` and `bin\ATH10K32.NIF` to `C:\IBMCOM\MACS`.
-2. Firmware: copy the two files for your card from `bin\firmware\` (or linux-firmware) to `C:\IBMCOM\MACS\ATH10K\` and add the two
-   `copy /b ... \DEV\WRND32$` lines of `install\STARTUP.CMD.example` to `STARTUP.CMD`.
+2. Firmware: copy the two files for your card from `bin\firmware\` (or linux-firmware) to `C:\IBMCOM\MACS\ATH10K\` (the folder beside
+   the driver; `FWDIR` in PROTOCOL.INI changes the name). PROTMAN reads them at boot. With a PROTMAN that cannot do that, add the two
+   `copy /b ... \DEV\WRND32$` lines of `install\STARTUP.CMD.example` to `STARTUP.CMD` instead.
 3. Run NAPS or MPTS and add the Adapter and TCPIP protocol (this writes the `[ATH10K32_NIF]` section and the `DEVICE=` line; compare with
-   `install\PROTOCOL.INI.example`). Set `NETADDRESS` (without it the driver makes up a locally administered address; `install\ATHMAC.CMD` can write the real one).
+   `install\PROTOCOL.INI.example`). `NETADDRESS` is optional when the firmware loads at boot: the card's own address is read before the stack binds. Without a started card the driver makes up a locally administered address.
 4. Reboot. `copy \DEV\WRND32$ con` prints the driver state; `echo up > \DEV\WRND32$` retries a failed start and `echo scan > \DEV\WRND32$` scans, with progress on COM1.
 
 ## PROTOCOL.INI settings (`[ATH10K32_NIF]`)
 
 | Setting | Meaning |
 |---|---|
-| `NETADDRESS = "xxxxxxxxxxxx"` | Optional MAC address override (12 hex digits). Advised here: the card cannot be read before the firmware is copied in. |
+| `NETADDRESS = "xxxxxxxxxxxx"` | Optional MAC address override (12 hex digits). Optional; the hardware MAC is read from the card at boot. |
 | `CHANNEL = n` | Join only an access point whose primary channel is `n` (for example to prefer 5 GHz). |
 | `MAXWIDTH = 20 \| 40 \| 80` | Widest channel to use (default 80). |
+| `FWDIR = name` | Folder beside the driver that holds `firmware-6.bin` and `board-2.bin` (default `ATH10K`). |
+| `MSI = 0` | Do not use an MSI interrupt (default: MSI if ACPI.PSD offers one, else the legacy line). |
+| `IRQ = n` | Interrupt line to use if the BIOS wrote a wrong one into the card (legacy line only). |
 | `LANNUM = n` | The interface number of this MAC for the supplicant (default 1). |
 | `DEDUP = ON` | Drop IPv4 frames identical to one of the last 64 delivered (works around networks that deliver every packet twice). Off by default. |
 
