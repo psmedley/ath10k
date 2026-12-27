@@ -15,8 +15,8 @@
 
 #include "os2dd.h"
 
-#define DRV_NAME        "ATH10K"
-#define DRV_VERSION     "0.0.2"
+#define DRV_NAME        "ATH10K32"
+#define DRV_VERSION     "0.0.3"
 #define DRV_BUILD       "mac32"
 #define DRV_NIF         "ATH10K32_NIF"
 #define DRV_NIF_FILE    "ATH10K32.NIF"
