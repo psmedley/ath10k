@@ -245,7 +245,8 @@ extern ULONG  g_lat_n, g_hook_ms;
 extern ULONG  g_lat_sum;
 extern USHORT g_wmi_events, g_mgmt_rx, g_htc_drops;
 extern ULONG  g_svc_runs, g_hook_runs;
-extern USHORT g_rx_why[8], g_tx_calls, g_tx_why[8], g_tx_last_len, g_tx_last_et;
+extern USHORT g_rx_why[8], g_tx_last_len, g_tx_last_et;
+extern ULONG  g_tx_calls, g_tx_why[8];
 extern int    g_tx_last_rc;
 extern UCHAR  g_rx_decap_last, g_rx_fc_last;
 extern ULONG  g_rx_attn_last;
@@ -338,8 +339,8 @@ static void build_status(void)
    ps("TXLAT max="); ph(g_txl_max, 4); ps("ms n="); ph(g_txl_n, 8); ps(" sum="); ph((USHORT)g_txl_sum, 4); ps(" hist(<2,4,8,16,32,>=32)=");
    for (i = 0; i < 6; i++) { ph(g_txl_h[i], 6); ps(i < 5 ? "," : ""); }
    ps(" STAT(ok,disc,noack,postp)="); for (i = 0; i < 4; i++) { ph(g_txst[i], 6); ps(i < 3 ? "," : ""); } nl();
-   ps("TXCALLS="); ph(g_tx_calls, 4); ps(" WHY(open,link,buf,big,map,refused,busy,ok)=");
-   for (i = 0; i < 8; i++) { ph(g_tx_why[i], 4); ps(i < 7 ? "," : ""); }
+   ps("TXCALLS="); ph(g_tx_calls, 8); ps(" WHY(open,link,buf,big,map,refused,busy,ok)=");
+   for (i = 0; i < 8; i++) { ph(g_tx_why[i], 8); ps(i < 7 ? "," : ""); }
    ps(" LAST len="); ph(g_tx_last_len, 4); ps(" type="); ph(g_tx_last_et, 4); ps(" rc="); ph((USHORT)g_tx_last_rc, 4); nl();
    ps("WIDTH="); ps(g_cw == 2 ? "80" : (g_cw == 1 ? "40" : "20")); ps(" MAX="); ph(g_maxw, 1); ps(" SCO="); ph(g_sco, 1);
    ps(" CC0="); ph(g_cc0, 2); ps(" FORCECH="); ph(g_forcech, 2); nl();

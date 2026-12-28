@@ -60,7 +60,8 @@ USHORT g_lannum = 1;
 ULONG  g_hook_runs, g_hook_ms, g_ind_frames, g_ind_batches;
 USHORT g_hook_armfail, g_lat_max;
 ULONG  g_lat_n, g_lat_sum;
-USHORT g_tx_calls, g_tx_why[8], g_tx_last_len, g_tx_last_et;
+ULONG  g_tx_calls, g_tx_why[8];
+USHORT g_tx_last_len, g_tx_last_et;
 int    g_tx_last_rc;
 
 /* Boot-time firmware loading needs file access at INIT, which the MAC32 template does not offer: always off here. */
