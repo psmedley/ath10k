@@ -297,3 +297,17 @@ Seen on the QCA9377: `CHANNEL = n` in PROTOCOL.INI moves the join to another ban
 (the driver picks the strongest AP with the matching SSID); three ping replies of 99-186 ms once, right after unplugging
 Ethernet (not reproduced). Not tested: soak, repeated reboots, wired server, WPA3-only SSIDs, roaming. No SAE: WPA3-only
 networks do not work; a WPA3 transition-mode SSID joins as WPA2-PSK.
+
+## MAC32 build (ATH10K32.OS2 0.0.3) on the Dell Latitude 7390 (QCA6174), 2026-12-28
+
+OS2TCPIP 1.0.0.17 with the firmware test PROTMAN; firmware read by PROTMAN at boot (`ATH10K\firmware-6.bin` 711,408 bytes,
+`board-2.bin` 567,608 bytes), MSI vector, WPA2 on 5 GHz, VHT80 2x2, rssi about 30.
+
+| Test | Result |
+|---|---|
+| `wget` of a 686 MB file from the LAN server over https | 40.3 MB/s average, 17 s (mixed 16/32-bit build: up to 8.5 MB/s) |
+| `smbclient put` of the same file to a NAS | about 12.1 MB/s |
+
+Counters after the transfers: no receive drops, no transmit failures, `rxnobuf=0`. The transmit-busy path spun: `tx_ready` was
+called before a slot was free, so the stack retried at once (about 7.5 million defer runs for 150 thousand interrupts, 52 s in
+the defer during the upload). Fixed in 0.0.3 build of 2026-12-28 (tx_ready only when `htt_tx_room()`).

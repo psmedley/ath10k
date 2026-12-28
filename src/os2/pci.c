@@ -30,6 +30,7 @@ USHORT g_irq_hooked, g_irq_spurious;
 USHORT g_use_msi = 1;                           /* PROTOCOL.INI MSI = 0 turns it off                      */
 USHORT g_msi;                                   /* the interrupt is an MSI vector                         */
 ULONG  g_irq_count;
+volatile USHORT g_irq_arm;                    /* set by the handler, cleared by the defer it armed          */
 ULONG  g_irq_t;                                 /* ms of the last handled interrupt (mac32.c's defer measures the delay) */
 
 /* ---- PCI configuration space through the stack's services --------------------------------- */
@@ -196,6 +197,7 @@ static int MAC32_CALL ath_isr(struct mac32 *m)
    intx_disable_clear();
    g_irq_count++;
    g_irq_t = qc_ms();
+   g_irq_arm = 1;
    mac_kick();
    return 1;
 }

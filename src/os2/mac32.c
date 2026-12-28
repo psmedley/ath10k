@@ -72,6 +72,7 @@ ULONG  g_boot_fw_len, g_boot_bd_len;
 UCHAR  g_boot_mac_set;
 
 extern ULONG g_irq_t;
+extern volatile USHORT g_irq_arm;
 extern USHORT g_use_msi;
 
 /* ---- the small runtime ------------------------------------------------------------- */
@@ -238,9 +239,11 @@ static void link_update(int force)
 static void defer_once(void)
 {
    ULONG  t_in = qc_ms();
-   USHORT d = (USHORT)(t_in - g_irq_t);
 
-   if (d < 1000) {
+   if (g_irq_arm) {                             /* only a defer that an interrupt brought measures the delay */
+      USHORT d = (USHORT)(t_in - g_irq_t);
+
+      g_irq_arm = 0;
       if (d > g_lat_max) g_lat_max = d;
       g_lat_sum += d;
       g_lat_n++;
@@ -252,7 +255,7 @@ static void defer_once(void)
    }
    rx_flush();
    link_update(0);
-   if (g_txwait) {
+   if (g_txwait && htt_tx_room()) {              /* only when a slot is free: a completion interrupt brings the next defer */
       g_txwait = 0;
       SVC->tx_ready(M);
    }
@@ -348,8 +351,9 @@ static int MAC32_CALL ath_transmit(struct mac32 *m, const void *frame, unsigned 
    }
    if (r == -2) {                               /* no room: the defer frees slots and tells the stack */
       g_tx_why[6]++;
-      g_txwait = 1;
-      mac_kick();
+      g_txwait = 1;                             /* tx_ready comes from the defer, once a completion has freed a slot */
+      if (htt_tx_room())                        /* ... unless it freed one just now */
+         mac_kick();
       return MAC32_BUSY;
    }
    g_tx_why[5]++;                               /* -1: no link, or never send data in the clear */

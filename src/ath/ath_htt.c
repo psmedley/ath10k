@@ -748,6 +748,20 @@ static int tx_common(UCHAR FAR *eth, USHORT len, USHORT noenc, USHORT mgmt)
    return 0;
 }
 
+/* Is there room for another data frame (a free slot and ring entries)? Lock-free, a hint only: transmit decides. */
+int htt_tx_room(void)
+{
+   CE    *c = &g_ce[4];
+   USHORT i;
+
+   if (!g_htt_ready)
+      return 0;
+   for (i = 0; i < TX_N; i++)
+      if (!g_tx_busy[i])
+         return (((c->src_sw - 1 - c->src_wr) & c->src_mask) >= 2) ? 1 : 0;
+   return 0;
+}
+
 int htt_tx_eth(UCHAR FAR *eth, USHORT len, USHORT noenc)
 {
    return tx_common(eth, len, noenc, 0);
