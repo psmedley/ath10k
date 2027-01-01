@@ -136,6 +136,7 @@ init16_fw_orc   dw 0FFFFh               ; in to INIT32_DONE_: DOSOPEN rc for fir
 init16_fw_err   dw 0                    ; in to INIT32_DONE_: read/alloc rc for firmware-6.bin
 init16_bd_orc   dw 0FFFFh               ; in to INIT32_DONE_: DOSOPEN rc for board-2.bin
 init16_bd_err   dw 0                    ; in to INIT32_DONE_: read/alloc rc for board-2.bin
+init16_chip     dw 0                    ; out from INIT32_: 1 = QCA6174, 2 = QCA9377 (selects the firmware folder)
         public init16_gdt_sels
 init16_gdt_sels dw 16 dup (0)           ; 16:16 scratch array for AllocGDTSelector
 init16_pbuf     db 256 dup (0)          ; PROTOCOL.INI read chunk
@@ -165,6 +166,15 @@ rm_att          dw 6 dup (0)               ; rm_blk + 256: RESMGR$ IDC record (f
 psd_att         dw 6 dup (0)               ; rm_blk + 268: ACPICA$ IDC record
 szHelpName      db 'ATHHLP$', 0
 szProtoIni      db '\IBMCOM\PROTOCOL.INI', 0
+; the card's own folder first (the four digits of the chip name are patched for a QCA9377), then ATH10K\ itself
+szFwChip        db '\IBMCOM\MACS\ATH10K\QCA'
+szFwChipN       db '6174\firmware-6.bin', 0
+szFwChipC       db 'C:\IBMCOM\MACS\ATH10K\QCA'
+szFwChipCN      db '6174\firmware-6.bin', 0
+szBdChip        db '\IBMCOM\MACS\ATH10K\QCA'
+szBdChipN       db '6174\board-2.bin', 0
+szBdChipC       db 'C:\IBMCOM\MACS\ATH10K\QCA'
+szBdChipCN      db '6174\board-2.bin', 0
 szFwFile        db '\IBMCOM\MACS\ATH10K\firmware-6.bin', 0
 szFwFileC       db 'C:\IBMCOM\MACS\ATH10K\firmware-6.bin', 0
 szBdFile        db '\IBMCOM\MACS\ATH10K\board-2.bin', 0
@@ -401,19 +411,42 @@ device_init proc near
         cmp     word ptr init16_opt_f, 0
         je      @@close_help
 
+        cmp     word ptr init16_chip, 2         ; QCA9377: the folder is QCA9377, not QCA6174
+        jne     short @@chip_set
+        mov     dword ptr szFwChipN, 37373339h  ; '9377'
+        mov     dword ptr szFwChipCN, 37373339h
+        mov     dword ptr szBdChipN, 37373339h
+        mov     dword ptr szBdChipCN, 37373339h
+@@chip_set:
         mov     ax, word ptr [bp - 2]           ; hHelp
-        mov     cx, 1                           ; kind = firmware-6.bin
+        mov     cx, 1                           ; kind = firmware-6.bin, the card's folder first
+        mov     si, offset DATA16:szFwChip
+        mov     di, offset DATA16:szFwChipC
+        call    init16_load_file
+        or      ax, ax
+        jz      short @@fw_done
+        mov     ax, word ptr [bp - 2]           ; not there: ATH10K\firmware-6.bin
+        mov     cx, 1
         mov     si, offset DATA16:szFwFile
         mov     di, offset DATA16:szFwFileC
         call    init16_load_file
+@@fw_done:
         mov     word ptr init16_fw_orc, ax
         mov     word ptr init16_fw_err, dx
 
         mov     ax, word ptr [bp - 2]           ; hHelp
-        mov     cx, 2                           ; kind = board-2.bin
+        mov     cx, 2                           ; kind = board-2.bin, the card's folder first
+        mov     si, offset DATA16:szBdChip
+        mov     di, offset DATA16:szBdChipC
+        call    init16_load_file
+        or      ax, ax
+        jz      short @@bd_done
+        mov     ax, word ptr [bp - 2]
+        mov     cx, 2
         mov     si, offset DATA16:szBdFile
         mov     di, offset DATA16:szBdFileC
         call    init16_load_file
+@@bd_done:
         mov     word ptr init16_bd_orc, ax
         mov     word ptr init16_bd_err, dx
 

@@ -34,8 +34,10 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 ## Install
 
 1. Copy `bin\ATH10K.OS2` and `bin\ATH10K.NIF` to `C:\IBMCOM\MACS`.
-2. Firmware: copy the two files for your card from `bin\firmware\` (or linux-firmware, `ath10k/QCA6174/hw3.0/` or
-   `ath10k/QCA9377/hw1.0/`) to `C:\IBMCOM\MACS\ATH10K\`. Do not mix the sets (see `bin\firmware\README.md`).
+2. Firmware: copy the `bin\firmware\QCA6174` and `bin\firmware\QCA9377` folders (or just the one for your card; the files also come from
+   linux-firmware, `ath10k/QCA6174/hw3.0/` and `ath10k/QCA9377/hw1.0/`) to `C:\IBMCOM\MACS\ATH10K\`, giving `ATH10K\QCA6174\` and
+   `ATH10K\QCA9377\`. The driver reads the folder of the card it finds, so the sets cannot be mixed up. Files placed directly in
+   `ATH10K\` (the older layout) are still used if the card's folder lacks them. See `bin\firmware\README.md`.
 3. Run NAPS or MPTS and add the Adapter and TCPIP protocol. The description will come up as `Qualcomm Atheros ath10k (QCA6174 / QCA9377) 802.11ac PCIe WLAN (OS/2)`
 4. Reboot. `copy \DEV\WRND32$ con` prints the driver state (including `BOOTFW=` and `MAC=... (firmware at boot)`);
    `echo up > \DEV\WRND32$` retries a failed start and `echo scan > \DEV\WRND32$` scans, with progress on COM1.

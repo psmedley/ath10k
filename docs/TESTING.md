@@ -265,7 +265,7 @@ The supported way is `install\ATHMAC.CMD` (writes `NETADDRESS` into PROTOCOL.INI
 ## 18. Boot-time firmware load & MAC discovery (mixed 16/32-bit, default ON)
 
 The mixed 16/32-bit driver removes the old 16-bit catch-22 (no `PhysToGDTSelector` for firmware blobs): during `CMD_INIT`,
-`startup16.asm` reads `PROTOCOL.INI` and then `\IBMCOM\MACS\ATH10K\firmware-6.bin` and `board-2.bin` (falling back to `C:\...`)
+`startup16.asm` reads `PROTOCOL.INI` and then `\IBMCOM\MACS\ATH10K\QCA6174\` (or `QCA9377\`, by PCI ID; then `ATH10K\` itself) `firmware-6.bin` and `board-2.bin` (falling back to `C:\...`)
 in Ring 3 (`DosOpen`/`DosRead`) in 4 KB chunks, bouncing them to Ring 0 via `ATHHLP$` IOCtl into flat 32-bit `KernVMAlloc`
 blocks (`g_fwblob`/`g_bdblob`). `CMD_INITCOMPLETE` then runs `ath_up()` in Ring 0 **before** `CALL=C:\IBMCOM\PROTOCOL\NETBIND.EXE`,
 so `FWMAC` is read and written to `gSCT.permStnAddr`/`currStnAddr` before TCP/IP binds.

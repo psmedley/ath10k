@@ -113,6 +113,7 @@ typedef struct {
    USHORT fw_err;               /* in to INIT32_DONE_: read/alloc rc for firmware-6.bin */
    USHORT bd_open_rc;           /* in to INIT32_DONE_: DOSOPEN rc for board-2.bin       */
    USHORT bd_err;               /* in to INIT32_DONE_: read/alloc rc for board-2.bin    */
+   USHORT chip;                 /* out from INIT32_: 1 = QCA6174, 2 = QCA9377           */
    USHORT gdt_sels[INIT16_GDT_MAX];
    char   proto_buf[INIT16_PBUF_SZ];
    char   msg_buf[INIT16_MBUF_SZ];

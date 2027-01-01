@@ -191,6 +191,7 @@ void __cdecl rt_init32(FARPTR16 rp_fp16, USHORT data16_sel, USHORT off_init16, U
       g_init16->init_rc = STDON | STERR | ERROR_I24_GEN_FAILURE;
       return;
    }
+   g_init16->chip = (USHORT)(g_pci_dev == QCA9377_DEV_ID ? 2 : 1);
    msi_init();
    ndis_set_irq(g_pci_irq);
    qc_step(3);
@@ -281,7 +282,7 @@ void __cdecl rt_init32_done(void)
          if (g_fwblob.done && g_bdblob.done)
             say(DRV_NAME ": GenMAC device WRND32$. Firmware and board data loaded at boot.");
          else
-            say(DRV_NAME ": GenMAC device WRND32$. Boot firmware not found in \\IBMCOM\\MACS\\ATH10K\\ (see BOOTFW=).");
+            say(DRV_NAME ": GenMAC device WRND32$. Boot firmware not found in \\IBMCOM\\MACS\\ATH10K\\QCA6174 or QCA9377 (see BOOTFW=).");
       } else {
          say(DRV_NAME ": GenMAC device WRND32$. Boot firmware load disabled (/NOFW); copy files to WRND32$.");
       }
