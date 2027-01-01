@@ -1,9 +1,9 @@
 @echo off
 rem Fallback STARTUP.CMD lines for the MAC32 build (ATH10K32.OS2).
 rem Not needed with a PROTMAN that loads firmware files (OS2TCPIP 1.0.0.18, or the test PROTMAN of MAC32-firmware-test.zip):
-rem it reads ATH10K\firmware-6.bin and ATH10K\board-2.bin from the folder beside the driver at boot.
-rem Only use these lines with an older PROTMAN. They must run BEFORE the supplicant / Wireless LAN Monitor starts, and
+rem it reads ATH10K\QCA6174\ or ATH10K\QCA9377\ (firmware-6.bin and board-2.bin) from the folder beside the driver at boot.
+rem Only use these lines with an older PROTMAN (use the QCA9377 folder for that card). They must run BEFORE the supplicant / Wireless LAN Monitor starts, and
 rem NETADDRESS = "xxxxxxxxxxxx" should be set under [ATH10K32_NIF] in PROTOCOL.INI (install\ATHMAC.CMD does this).
-copy /b C:\IBMCOM\MACS\ATH10K\firmware-6.bin \DEV\WRND32$ > nul
-copy /b C:\IBMCOM\MACS\ATH10K\board-2.bin \DEV\WRND32$ > nul
+copy /b C:\IBMCOM\MACS\ATH10K\QCA6174\firmware-6.bin \DEV\WRND32$ > nul
+copy /b C:\IBMCOM\MACS\ATH10K\QCA6174\board-2.bin \DEV\WRND32$ > nul
 rem The adapter starts as soon as both files are copied. The state can be read at any time:  copy \DEV\WRND32$ con

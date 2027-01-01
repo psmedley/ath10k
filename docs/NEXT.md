@@ -30,7 +30,7 @@ Check with the new `T2H=` status line (HTT message counts by type, hex): type 5 
 
 * Untested on hardware. First test: OS2TCPIP 1.0.0.17 with the test PROTMAN.OS2 (firmware files), `DEVICE=` after PROTMAN, boot,
   read the log (`m32log`) and `copy \DEV\WRND32$ con` (shows `MSI=`).
-* Firmware: named by `fw_name` (`ATH10K\firmware-6.bin`, `ATH10K\board-2.bin`), taken with `file_get` in `mac32_init`, copied into the driver's
+* Firmware: named by `fw_name` (`ATH10K\QCA6174\` or `ATH10K\QCA9377\` by PCI ID, then `ATH10K\` for a file that did not come), taken with `file_get` in `mac32_init`, copied into the driver's
   blobs and given back with `file_free`; the card starts in `mac32_init`. Sizes: 4 MB per file is enough (firmware-6.bin about 0.7 MB).
   Nothing is needed again after `mac32_init`. Without `file_get` (older PROTMAN) the `copy /b` method still works.
 * MSI: `irq_attach_msi` first (card masked before), then `irq_attach` if it answers -1; `MSI = 0` forces the line. First real-hardware report pending.

@@ -19,7 +19,7 @@
 
    ; Optional: a MAC address override (12 hex digits). The card's own address is used otherwise.
    ; NETADDRESS = "B068E6709817"
-   ; FWDIR = ATH10K      ; folder beside the driver with firmware-6.bin and board-2.bin
+   ; FWDIR = ATH10K      ; folder beside the driver with the QCA6174 and QCA9377 firmware folders
    ; MSI = 0             ; no MSI, use the legacy interrupt line
    ; IRQ = 11            ; legacy line override
    ; MAXWIDTH = 80

@@ -440,8 +440,11 @@ static void read_ini(void)
 #define FW_FILE         "firmware-6.bin"
 #define FW_BOARD        "board-2.bin"
 
-static char g_fwn[2][64];                       /* the names given to PROTMAN, for file_get / file_free  */
-static char g_fwdir[32] = "ATH10K";             /* folder beside ATH10K32.OS2 (PROTOCOL.INI FWDIR)       */
+static char g_fwn[2][64];                       /* the names given to PROTMAN: [0] firmware, [1] board data   */
+static char g_fwalt[2][64];                     /* the same files directly in the folder, if not in the chip's */
+static char g_fwdir[32] = "ATH10K";             /* folder beside ATH10K32.OS2 (PROTOCOL.INI FWDIR)            */
+static const char *g_fwchip;                    /* "QCA6174" / "QCA9377": the card's own subfolder            */
+static USHORT g_fwalt_first = 2;                /* which of the two came first in the second round            */
 
 static unsigned scpy(char *d, unsigned n, const char *s)
 {
@@ -455,21 +458,56 @@ static unsigned scpy(char *d, unsigned n, const char *s)
    return i;
 }
 
-/* Runs inside INIT (ring 0, after the registration): only pci_*, ini_get, log, file_get; the card is not touched. */
+static void fwpath(char *name, unsigned len, const char *chip, const char *file)
+{
+   unsigned n = scpy(name, len, g_fwdir);
+
+   if (chip) {
+      n += scpy(name + n, len - n, "\\");
+      n += scpy(name + n, len - n, chip);
+   }
+   n += scpy(name + n, len - n, "\\");
+   scpy(name + n, len - n, file);
+}
+
+/* Runs inside INIT (ring 0, after the registration): only pci_*, ini_get, log, file_get; the card is not touched.
+ * The card's own folder first (ATH10K\QCA6174\ or ATH10K\QCA9377\, by PCI ID), then the file directly in ATH10K\ for
+ * each one that did not come: File i is read before name i + 1 is asked for. */
 static int MAC32_CALL ath_fw_name(struct mac32 *m, unsigned i, char *name, unsigned len)
 {
-   char   dir[32];
-   unsigned n;
+   static const char *const file[2] = { FW_FILE, FW_BOARD };
+   uint32_t loc;
+   char     dir[32];
+   USHORT   k;
 
-   if (i >= 2)
-      return -1;
-   if (m->svc && m->svc->ini_get(m, "FWDIR", dir, sizeof(dir)) >= 0 && dir[0] && dir[0] != '\\' && dir[1] != ':')
-      scpy(g_fwdir, sizeof(g_fwdir), dir);
-   n = scpy(name, len, g_fwdir);
-   n += scpy(name + n, len - n, "\\");
-   scpy(name + n, len - n, i == 0 ? FW_FILE : FW_BOARD);
-   scpy(g_fwn[i], sizeof(g_fwn[i]), name);
-   return 0;
+   if (i == 0) {
+      if (m->svc->ini_get(m, "FWDIR", dir, sizeof(dir)) >= 0 && dir[0] && dir[0] != '\\' && dir[1] != ':')
+         scpy(g_fwdir, sizeof(g_fwdir), dir);
+      g_fwchip = NULL;
+      if (m->svc->pci_find(m, QCA_VENDOR_ID, QCA6174_DEV_ID, 0, &loc) == 0)
+         g_fwchip = "QCA6174";
+      else if (m->svc->pci_find(m, QCA_VENDOR_ID, QCA9377_DEV_ID, 0, &loc) == 0)
+         g_fwchip = "QCA9377";
+   }
+   if (i < 2) {
+      fwpath(g_fwn[i], sizeof(g_fwn[i]), g_fwchip, file[i]);
+      scpy(name, len, g_fwn[i]);
+      return 0;
+   }
+   if (!g_fwchip || i > 3)
+      return -1;                                /* no card folder: nothing else to try */
+   for (k = 0; k < 2; k++) {                    /* the next file that did not come */
+      if (i == 3 && k <= g_fwalt_first)
+         continue;
+      if (m->svc->file_get(m, g_fwn[k], NULL) == NULL) {
+         if (i == 2)
+            g_fwalt_first = k;
+         fwpath(g_fwalt[k], sizeof(g_fwalt[k]), NULL, file[k]);
+         scpy(name, len, g_fwalt[k]);
+         return 0;
+      }
+   }
+   return -1;
 }
 
 static int fw_copy(BLOB *b, const void *p, ULONG len)
@@ -489,6 +527,17 @@ static int fw_copy(BLOB *b, const void *p, ULONG len)
    return 0;
 }
 
+static void fw_free_all(void)
+{
+   USHORT k;
+
+   for (k = 0; k < 2; k++) {
+      SVC->file_free(M, g_fwn[k]);
+      if (g_fwalt[k][0])
+         SVC->file_free(M, g_fwalt[k]);
+   }
+}
+
 /* The two files from PROTMAN into the blobs, then the card up. 0 when it runs. */
 static int boot_firmware(void)
 {
@@ -501,10 +550,14 @@ static int boot_firmware(void)
       return -1;
    }
    f  = SVC->file_get(M, g_fwn[0], &fl);
+   if (!f)
+      f = SVC->file_get(M, g_fwalt[0], &fl);
    bd = SVC->file_get(M, g_fwn[1], &bl);
+   if (!bd)
+      bd = SVC->file_get(M, g_fwalt[1], &bl);
    if (!f || !bd) {
-      SVC->log(M, DRV_NAME ": firmware files not found (%s%s): see the PROTMAN log; copy them to \\DEV\\WRND32$ instead",
-               f ? "" : FW_FILE " ", bd ? "" : FW_BOARD);
+      SVC->log(M, DRV_NAME ": firmware files not found (%s%s) in %s\\%s or %s\\: see the PROTMAN log; copy them to \\DEV\\WRND32$ instead",
+               f ? "" : FW_FILE " ", bd ? "" : FW_BOARD, g_fwdir, g_fwchip ? g_fwchip : "?", g_fwdir);
       goto done;
    }
    if (fw_copy(&g_fwblob, f, fl) || fw_copy(&g_bdblob, bd, bl)) {
@@ -513,8 +566,7 @@ static int boot_firmware(void)
       blob_reset(&g_bdblob);
       goto done;
    }
-   SVC->file_free(M, g_fwn[0]);
-   SVC->file_free(M, g_fwn[1]);
+   fw_free_all();
    f = bd = NULL;
    nic_lock();
    rc = ath_up();
@@ -525,8 +577,7 @@ static int boot_firmware(void)
    }
    return 0;
 done:
-   if (f)  SVC->file_free(M, g_fwn[0]);
-   if (bd) SVC->file_free(M, g_fwn[1]);
+   fw_free_all();
    return -1;
 }
 

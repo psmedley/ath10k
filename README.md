@@ -43,9 +43,11 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 ## Install
 
 1. Copy `bin\ATH10K32.OS2` and `bin\ATH10K32.NIF` to `C:\IBMCOM\MACS`.
-2. Firmware: copy the two files for your card from `bin\firmware\` (or linux-firmware) to `C:\IBMCOM\MACS\ATH10K\` (the folder beside
-   the driver; `FWDIR` in PROTOCOL.INI changes the name). PROTMAN reads them at boot. With a PROTMAN that cannot do that, add the two
-   `copy /b ... \DEV\WRND32$` lines of `install\STARTUP.CMD.example` to `STARTUP.CMD` instead.
+2. Firmware: copy the whole `bin\firmware\QCA6174` and `bin\firmware\QCA9377` folders (or just the one for your card; the files are also
+   in linux-firmware) to `C:\IBMCOM\MACS\ATH10K\`, giving `ATH10K\QCA6174\` and `ATH10K\QCA9377\` beside the driver. The driver picks
+   the folder of the card it finds, so the two sets cannot be mixed up; files placed directly in `ATH10K\` are used if the
+   card's folder lacks them. PROTMAN reads them at boot (`FWDIR` in PROTOCOL.INI changes the `ATH10K` name). With a PROTMAN that cannot do
+   that, add the two `copy /b ... \DEV\WRND32$` lines of `install\STARTUP.CMD.example` to `STARTUP.CMD` instead.
 3. Run NAPS or MPTS and add the Adapter and TCPIP protocol (this writes the `[ATH10K32_NIF]` section and the `DEVICE=` line; compare with
    `install\PROTOCOL.INI.example`). `NETADDRESS` is optional when the firmware loads at boot: the card's own address is read before the stack binds. Without a started card the driver makes up a locally administered address.
 4. Reboot. `copy \DEV\WRND32$ con` prints the driver state; `echo up > \DEV\WRND32$` retries a failed start and `echo scan > \DEV\WRND32$` scans, with progress on COM1.
@@ -57,7 +59,7 @@ QCA99x0, ...) use other firmware protocols and need more work. See [docs/ARCHITE
 | `NETADDRESS = "xxxxxxxxxxxx"` | Optional MAC address override (12 hex digits). Optional; the hardware MAC is read from the card at boot. |
 | `CHANNEL = n` | Join only an access point whose primary channel is `n` (for example to prefer 5 GHz). |
 | `MAXWIDTH = 20 \| 40 \| 80` | Widest channel to use (default 80). |
-| `FWDIR = name` | Folder beside the driver that holds `firmware-6.bin` and `board-2.bin` (default `ATH10K`). |
+| `FWDIR = name` | Folder beside the driver that holds the `QCA6174` and `QCA9377` firmware folders (default `ATH10K`). |
 | `MSI = 0` | Do not use an MSI interrupt (default: MSI if ACPI.PSD offers one, else the legacy line). |
 | `IRQ = n` | Interrupt line to use if the BIOS wrote a wrong one into the card (legacy line only). |
 | `LANNUM = n` | The interface number of this MAC for the supplicant (default 1). |
